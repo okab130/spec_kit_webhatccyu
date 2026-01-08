@@ -86,7 +86,7 @@ def invoice_create(request):
     supplier = request.user.supplier
     acceptances = Acceptance.objects.filter(
         delivery__purchase_order__contract__quotation__supplier=supplier,
-        status='approved'
+        status='accepted'
     ).exclude(invoices__isnull=False)
     
     if request.method == 'POST':

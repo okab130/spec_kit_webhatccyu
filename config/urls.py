@@ -23,6 +23,8 @@ from common import views as common_views
 urlpatterns = [
     path('', common_views.home, name='home'),
     path('dashboard/', common_views.dashboard, name='dashboard'),
+    path('docs/user-manual/', common_views.user_manual, name='user_manual'),
+    path('docs/operation-manual/', common_views.operation_manual, name='operation_manual'),
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
     path('suppliers/', include('suppliers.urls')),

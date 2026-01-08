@@ -8,8 +8,20 @@
         <h2>契約詳細</h2>
         <div>
             <a href="{% url 'contracts:contract_list' %}" class="btn btn-secondary">一覧に戻る</a>
-            {% if user.user_type == 'internal' and contract.status == 'approved' %}
-            <a href="{% url 'orders:order_create' %}?contract={{ contract.pk }}" class="btn btn-success">発注書作成</a>
+            
+            {% if user.user_type == 'internal' %}
+                {% if contract.status == 'draft' %}
+                <a href="{% url 'contracts:contract_submit' contract.pk %}" class="btn btn-primary">承認申請</a>
+                {% elif contract.status == 'pending' %}
+                <a href="{% url 'contracts:contract_approve' contract.pk %}" class="btn btn-success">承認</a>
+                <a href="{% url 'contracts:contract_reject' contract.pk %}" class="btn btn-danger">却下</a>
+                {% elif contract.status == 'approved' %}
+                <a href="{% url 'contracts:contract_activate' contract.pk %}" class="btn btn-success">有効化</a>
+                <a href="{% url 'contracts:contract_reject' contract.pk %}" class="btn btn-danger">却下</a>
+                <a href="{% url 'orders:order_create' %}?contract={{ contract.pk }}" class="btn btn-info">発注書作成</a>
+                {% elif contract.status == 'active' %}
+                <a href="{% url 'orders:order_create' %}?contract={{ contract.pk }}" class="btn btn-info">発注書作成</a>
+                {% endif %}
             {% endif %}
         </div>
     </div>

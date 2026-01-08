@@ -119,7 +119,9 @@ def delivery_create(request, po_id=None):
         else:
             form.fields['purchase_order'].queryset = PurchaseOrder.objects.filter(
                 contract__quotation__supplier=supplier,
-                status__in=['ordered', 'delivered']
+                status__in=['issued', 'confirmed', 'in_progress']
+            ).exclude(
+                status='delivered'
             )
     
     return render(request, 'deliveries/delivery_form.html', {

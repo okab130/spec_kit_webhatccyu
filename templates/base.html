@@ -287,6 +287,9 @@
                     <a class="nav-link" href="{% url 'storage:home' %}">
                         <i class="bi bi-folder"></i> ストレージ
                     </a>
+                    <a class="nav-link" href="{% url 'user_manual' %}">
+                        <i class="bi bi-book"></i> マニュアル
+                    </a>
                 {% else %}
                     <div class="sidebar-header">見積・契約</div>
                     <a class="nav-link" href="{% url 'quotations:request_list' %}">
@@ -316,6 +319,14 @@
                     </a>
                     <a class="nav-link" href="{% url 'suppliers:pending_list' %}">
                         <i class="bi bi-person-check"></i> サプライヤー承認
+                    </a>
+                    
+                    <div class="sidebar-header">ドキュメント</div>
+                    <a class="nav-link" href="{% url 'user_manual' %}">
+                        <i class="bi bi-book"></i> 利用者マニュアル
+                    </a>
+                    <a class="nav-link" href="{% url 'operation_manual' %}">
+                        <i class="bi bi-tools"></i> 運用手順書
                     </a>
                 {% endif %}
             </nav>

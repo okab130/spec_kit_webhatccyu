@@ -122,8 +122,9 @@ class Quotation(models.Model):
     
     def calculate_totals(self):
         """合計金額を計算"""
-        self.subtotal = sum(item.amount or 0 for item in self.items.all())
-        self.tax = int(self.subtotal * 0.1)  # 消費税10%
+        from decimal import Decimal
+        self.subtotal = sum(item.amount or Decimal('0') for item in self.items.all())
+        self.tax = int(self.subtotal * Decimal('0.1'))  # 消費税10%
         self.total = self.subtotal + self.tax
         self.save()
 

@@ -28,7 +28,7 @@ class Delivery(models.Model):
         ordering = ['-created_at']
     
     def __str__(self):
-        return f"{self.delivery_number} - {self.purchase_order.supplier.company_name}"
+        return f"{self.delivery_number} - {self.purchase_order.contract.quotation.supplier.company_name}"
     
     def get_total_amount(self):
         return sum(item.amount for item in self.items.all())

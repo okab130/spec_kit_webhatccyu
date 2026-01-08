@@ -155,3 +155,106 @@ def contract_create(request):
         'quotation': quotation,
     }
     return render(request, 'contracts/contract_form.html', context)
+
+
+@login_required
+def contract_submit(request, pk):
+    """契約を承認待ちに変更"""
+    if request.user.user_type == 'supplier':
+        messages.error(request, '契約の提出は社内ユーザーのみ可能です。')
+        return redirect('contracts:contract_list')
+    
+    contract = get_object_or_404(Contract, pk=pk)
+    
+    if contract.status != 'draft':
+        messages.error(request, '下書き状態の契約のみ提出できます。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    if request.method == 'POST':
+        contract.status = 'pending'
+        contract.save()
+        messages.success(request, '契約を承認待ちに変更しました。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    context = {
+        'contract': contract,
+    }
+    return render(request, 'contracts/contract_submit_confirm.html', context)
+
+
+@login_required
+def contract_approve(request, pk):
+    """契約を承認"""
+    if request.user.user_type == 'supplier':
+        messages.error(request, '契約の承認は社内ユーザーのみ可能です。')
+        return redirect('contracts:contract_list')
+    
+    contract = get_object_or_404(Contract, pk=pk)
+    
+    if contract.status != 'pending':
+        messages.error(request, '承認待ち状態の契約のみ承認できます。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    if request.method == 'POST':
+        contract.status = 'approved'
+        contract.save()
+        messages.success(request, '契約を承認しました。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    context = {
+        'contract': contract,
+    }
+    return render(request, 'contracts/contract_approve_confirm.html', context)
+
+
+@login_required
+def contract_activate(request, pk):
+    """契約を有効化"""
+    if request.user.user_type == 'supplier':
+        messages.error(request, '契約の有効化は社内ユーザーのみ可能です。')
+        return redirect('contracts:contract_list')
+    
+    contract = get_object_or_404(Contract, pk=pk)
+    
+    if contract.status != 'approved':
+        messages.error(request, '承認済みの契約のみ有効化できます。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    if request.method == 'POST':
+        contract.status = 'active'
+        contract.save()
+        messages.success(request, '契約を有効化しました。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    context = {
+        'contract': contract,
+    }
+    return render(request, 'contracts/contract_activate_confirm.html', context)
+
+
+@login_required
+def contract_reject(request, pk):
+    """契約を却下（下書きに戻す）"""
+    if request.user.user_type == 'supplier':
+        messages.error(request, '契約の却下は社内ユーザーのみ可能です。')
+        return redirect('contracts:contract_list')
+    
+    contract = get_object_or_404(Contract, pk=pk)
+    
+    if contract.status not in ['pending', 'approved']:
+        messages.error(request, '承認待ちまたは承認済みの契約のみ却下できます。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    if request.method == 'POST':
+        reason = request.POST.get('reason', '')
+        contract.status = 'draft'
+        if reason:
+            contract.notes = f"{contract.notes}\n\n[却下理由]\n{reason}" if contract.notes else f"[却下理由]\n{reason}"
+        contract.save()
+        messages.success(request, '契約を却下しました。')
+        return redirect('contracts:contract_detail', pk=pk)
+    
+    context = {
+        'contract': contract,
+    }
+    return render(request, 'contracts/contract_reject_confirm.html', context)

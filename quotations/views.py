@@ -384,11 +384,48 @@ def my_quotations(request):
     """自分の見積一覧（サプライヤー）"""
     if not hasattr(request.user, 'supplier'):
         return redirect('quotations:request_list')
-    
+
     supplier = request.user.supplier
     quotations = Quotation.objects.filter(supplier=supplier).select_related('request')
-    
+
     context = {
         'quotations': quotations,
     }
     return render(request, 'quotations/my_quotations.html', context)
+
+
+@login_required
+def quotation_detail_api(request, pk):
+    """見積詳細API（JSON）"""
+    from django.http import JsonResponse
+    
+    quotation = get_object_or_404(Quotation, pk=pk)
+    
+    # アクセス権限チェック
+    if hasattr(request.user, 'supplier'):
+        if quotation.supplier != request.user.supplier:
+            return JsonResponse({'error': 'アクセス権限がありません'}, status=403)
+    
+    # 見積明細を取得
+    items = []
+    for item in quotation.items.all():
+        items.append({
+            'item_name': item.item_name,
+            'quantity': str(item.quantity),
+            'unit': item.unit,
+            'unit_price': str(item.unit_price),
+            'amount': str(item.amount),
+            'notes': item.notes or '',
+        })
+    
+    data = {
+        'id': quotation.id,
+        'quotation_number': quotation.quotation_number,
+        'supplier': quotation.supplier.company_name,
+        'subtotal': str(quotation.subtotal),
+        'tax': str(quotation.tax),
+        'total': str(quotation.total),
+        'items': items,
+    }
+    
+    return JsonResponse(data)

@@ -109,27 +109,123 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 明細の計算
-    document.querySelectorAll('.item-row').forEach(function(row) {
-        const quantityInput = row.querySelector('input[name$="-quantity"]');
-        const unitPriceInput = row.querySelector('input[name$="-unit_price"]');
-        const amountInput = row.querySelector('input[name$="-amount"]');
-        
-        function calculateAmount() {
-            const quantity = parseFloat(quantityInput.value) || 0;
-            const unitPrice = parseFloat(unitPriceInput.value) || 0;
-            amountInput.value = Math.round(quantity * unitPrice);
-        }
-        
-        if (quantityInput && unitPriceInput && amountInput) {
-            quantityInput.addEventListener('input', calculateAmount);
-            unitPriceInput.addEventListener('input', calculateAmount);
-        }
-    });
+    // 見積選択時に明細を読み込む
+    const quotationSelect = document.querySelector('select[name="quotation"]');
     
-    // 明細追加ボタン（簡易版）
+    if (quotationSelect) {
+        quotationSelect.addEventListener('change', function() {
+            const quotationId = this.value;
+            
+            if (!quotationId) {
+                return;
+            }
+            
+            // 見積情報を取得
+            fetch(`/quotations/quotations/${quotationId}/api/`)
+                .then(response => response.json())
+                .then(data => {
+                    // 契約金額を設定
+                    const contractAmountInput = document.querySelector('input[name="contract_amount"]');
+                    if (contractAmountInput && data.total) {
+                        contractAmountInput.value = data.total;
+                    }
+                    
+                    // 見積明細を契約明細に展開
+                    if (data.items && data.items.length > 0) {
+                        const tbody = document.querySelector('#itemsTable tbody');
+                        const totalForms = document.querySelector('input[name="items-TOTAL_FORMS"]');
+                        
+                        // 既存の明細をクリア
+                        tbody.innerHTML = '';
+                        
+                        data.items.forEach((item, index) => {
+                            const row = createItemRow(index, item);
+                            tbody.appendChild(row);
+                        });
+                        
+                        // フォーム数を更新
+                        if (totalForms) {
+                            totalForms.value = data.items.length;
+                        }
+                        
+                        // 計算イベントを再設定
+                        setupCalculations();
+                    }
+                })
+                .catch(error => {
+                    console.error('見積情報の取得に失敗しました:', error);
+                    alert('見積情報の取得に失敗しました。もう一度お試しください。');
+                });
+        });
+    }
+    
+    // 明細行を作成
+    function createItemRow(index, item) {
+        const row = document.createElement('tr');
+        row.className = 'item-row';
+        row.innerHTML = `
+            <td>
+                <input type="hidden" name="items-${index}-id" value="">
+                <input type="text" name="items-${index}-item_name" value="${item.item_name || ''}" class="form-control form-control-sm" required>
+            </td>
+            <td>
+                <input type="number" name="items-${index}-quantity" value="${item.quantity || ''}" step="0.01" class="form-control form-control-sm" required>
+            </td>
+            <td>
+                <input type="text" name="items-${index}-unit" value="${item.unit || ''}" class="form-control form-control-sm">
+            </td>
+            <td>
+                <input type="number" name="items-${index}-unit_price" value="${item.unit_price || ''}" class="form-control form-control-sm" required>
+            </td>
+            <td>
+                <input type="number" name="items-${index}-amount" value="${item.amount || ''}" class="form-control form-control-sm" readonly>
+            </td>
+            <td>
+                <input type="text" name="items-${index}-notes" value="${item.notes || ''}" class="form-control form-control-sm">
+            </td>
+            <td>
+                <input type="checkbox" name="items-${index}-DELETE" class="form-check-input">
+            </td>
+        `;
+        return row;
+    }
+    
+    // 明細の計算イベントを設定
+    function setupCalculations() {
+        document.querySelectorAll('.item-row').forEach(function(row) {
+            const quantityInput = row.querySelector('input[name$="-quantity"]');
+            const unitPriceInput = row.querySelector('input[name$="-unit_price"]');
+            const amountInput = row.querySelector('input[name$="-amount"]');
+            
+            function calculateAmount() {
+                const quantity = parseFloat(quantityInput.value) || 0;
+                const unitPrice = parseFloat(unitPriceInput.value) || 0;
+                amountInput.value = Math.round(quantity * unitPrice);
+            }
+            
+            if (quantityInput && unitPriceInput && amountInput) {
+                quantityInput.addEventListener('input', calculateAmount);
+                unitPriceInput.addEventListener('input', calculateAmount);
+                // 初期計算
+                calculateAmount();
+            }
+        });
+    }
+    
+    // 初期計算を実行
+    setupCalculations();
+    
+    // 明細追加ボタン
     document.getElementById('addItemBtn').addEventListener('click', function() {
-        alert('明細の追加はフォーム送信後に再編集してください');
+        const tbody = document.querySelector('#itemsTable tbody');
+        const totalForms = document.querySelector('input[name="items-TOTAL_FORMS"]');
+        const currentCount = parseInt(totalForms.value);
+        
+        const row = createItemRow(currentCount, {});
+        tbody.appendChild(row);
+        totalForms.value = currentCount + 1;
+        
+        setupCalculations();
     });
 });
 </script>

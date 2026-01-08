@@ -6,7 +6,7 @@ from acceptances.models import Acceptance
 class InvoiceForm(forms.ModelForm):
     """請求書フォーム"""
     acceptance = forms.ModelChoiceField(
-        queryset=Acceptance.objects.filter(status='approved'),
+        queryset=Acceptance.objects.filter(status='accepted'),
         label='検収',
         widget=forms.Select(attrs={'class': 'form-select'})
     )

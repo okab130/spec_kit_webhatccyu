@@ -17,5 +17,6 @@ urlpatterns = [
     
     # 共通
     path('quotations/<int:pk>/', views.quotation_detail, name='quotation_detail'),
+    path('quotations/<int:pk>/api/', views.quotation_detail_api, name='quotation_detail_api'),
     path('quotations/<int:pk>/select/', views.quotation_select, name='quotation_select'),
 ]

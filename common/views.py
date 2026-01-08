@@ -13,6 +13,14 @@ def home(request):
     """トップページ"""
     return render(request, 'home.html')
 
+def user_manual(request):
+    """利用者マニュアル"""
+    return render(request, 'docs/user_manual.html')
+
+def operation_manual(request):
+    """運用手順書"""
+    return render(request, 'docs/operation_manual.html')
+
 @login_required
 def dashboard(request):
     """ダッシュボード - ユーザータイプに応じて振り分け"""

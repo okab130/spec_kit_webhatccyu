@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}ファイルアップロード - {{ folder.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="bi bi-upload"></i> ファイルアップロード
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <strong>アップロード先:</strong> {{ folder.get_full_path }}
+                </div>
+                
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+                    {% bootstrap_field form.file %}
+                    {% bootstrap_field form.name %}
+                    {% bootstrap_field form.description %}
+                    
+                    <div class="alert alert-warning">
+                        <strong><i class="bi bi-exclamation-triangle"></i> 注意事項</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>ファイル名を空欄にすると、アップロードファイルの名前が使用されます</li>
+                            <li>大きなファイルのアップロードには時間がかかる場合があります</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-upload"></i> アップロード
+                        </button>
+                        <a href="{% url 'storage:folder_detail' folder.id %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ファイル選択時に自動的にファイル名を設定
+    document.querySelector('input[type="file"]').addEventListener('change', function(e) {
+        const nameInput = document.querySelector('input[name="name"]');
+        if (!nameInput.value && e.target.files.length > 0) {
+            nameInput.value = e.target.files[0].name;
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+
+{% block title %}請求書作成{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>請求書作成</h2>
+
+    <div class="card mt-4">
+        <div class="card-body">
+            <form method="post" id="invoiceForm">
+                {% csrf_token %}
+                
+                <div class="mb-3">
+                    <label for="{{ form.acceptance.id_for_label }}" class="form-label">検収 *</label>
+                    {{ form.acceptance }}
+                    {% if form.acceptance.errors %}
+                        <div class="text-danger">{{ form.acceptance.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.invoice_date.id_for_label }}" class="form-label">請求日 *</label>
+                        {{ form.invoice_date }}
+                        {% if form.invoice_date.errors %}
+                            <div class="text-danger">{{ form.invoice_date.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.payment_due_date.id_for_label }}" class="form-label">支払期限 *</label>
+                        {{ form.payment_due_date }}
+                        {% if form.payment_due_date.errors %}
+                            <div class="text-danger">{{ form.payment_due_date.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <hr>
+
+                <h5>請求明細</h5>
+                <div id="itemsContainer">
+                    <div class="item-row row mb-2">
+                        <div class="col-md-3">
+                            <input type="text" class="form-control" placeholder="品目名" name="item_name" required>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="number" class="form-control" placeholder="数量" name="quantity" step="0.01" required>
+                        </div>
+                        <div class="col-md-1">
+                            <input type="text" class="form-control" placeholder="単位" name="unit" required>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="number" class="form-control" placeholder="単価" name="unit_price" required>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="number" class="form-control" placeholder="金額" name="amount" readonly>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="button" class="btn btn-danger btn-sm remove-item">削除</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-secondary mt-2" id="addItemBtn">
+                    <i class="bi bi-plus"></i> 明細追加
+                </button>
+
+                <hr>
+
+                <div class="row">
+                    <div class="col-md-6 offset-md-6">
+                        <table class="table">
+                            <tr>
+                                <th>小計:</th>
+                                <td class="text-end" id="subtotal">¥0</td>
+                            </tr>
+                            <tr>
+                                <th>消費税(10%):</th>
+                                <td class="text-end" id="tax">¥0</td>
+                            </tr>
+                            <tr class="table-active">
+                                <th>合計:</th>
+                                <th class="text-end" id="total">¥0</th>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.notes.id_for_label }}" class="form-label">備考</label>
+                    {{ form.notes }}
+                </div>
+
+                <input type="hidden" name="items_data" id="itemsData">
+
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'payments:invoice_list' %}" class="btn btn-secondary">キャンセル</a>
+                    <button type="submit" class="btn btn-primary">請求書を作成</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const itemsContainer = document.getElementById('itemsContainer');
+    const addItemBtn = document.getElementById('addItemBtn');
+    const invoiceForm = document.getElementById('invoiceForm');
+
+    function calculateAmount(row) {
+        const quantity = parseFloat(row.querySelector('[name="quantity"]').value) || 0;
+        const unitPrice = parseFloat(row.querySelector('[name="unit_price"]').value) || 0;
+        const amount = quantity * unitPrice;
+        row.querySelector('[name="amount"]').value = Math.round(amount);
+        updateTotals();
+    }
+
+    function updateTotals() {
+        let subtotal = 0;
+        document.querySelectorAll('.item-row').forEach(row => {
+            const amount = parseFloat(row.querySelector('[name="amount"]').value) || 0;
+            subtotal += amount;
+        });
+        const tax = Math.round(subtotal * 0.1);
+        const total = subtotal + tax;
+
+        document.getElementById('subtotal').textContent = '¥' + subtotal.toLocaleString();
+        document.getElementById('tax').textContent = '¥' + tax.toLocaleString();
+        document.getElementById('total').textContent = '¥' + total.toLocaleString();
+    }
+
+    addItemBtn.addEventListener('click', function() {
+        const newRow = document.querySelector('.item-row').cloneNode(true);
+        newRow.querySelectorAll('input').forEach(input => input.value = '');
+        itemsContainer.appendChild(newRow);
+        attachItemEvents(newRow);
+    });
+
+    function attachItemEvents(row) {
+        row.querySelector('[name="quantity"]').addEventListener('input', () => calculateAmount(row));
+        row.querySelector('[name="unit_price"]').addEventListener('input', () => calculateAmount(row));
+        row.querySelector('.remove-item').addEventListener('click', function() {
+            if (document.querySelectorAll('.item-row').length > 1) {
+                row.remove();
+                updateTotals();
+            }
+        });
+    }
+
+    document.querySelectorAll('.item-row').forEach(attachItemEvents);
+
+    invoiceForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const items = [];
+        document.querySelectorAll('.item-row').forEach(row => {
+            const itemName = row.querySelector('[name="item_name"]').value;
+            const quantity = row.querySelector('[name="quantity"]').value;
+            const unit = row.querySelector('[name="unit"]').value;
+            const unitPrice = row.querySelector('[name="unit_price"]').value;
+            const amount = row.querySelector('[name="amount"]').value;
+            
+            if (itemName && quantity && unit && unitPrice) {
+                items.push({
+                    item_name: itemName,
+                    quantity: quantity,
+                    unit: unit,
+                    unit_price: unitPrice,
+                    amount: amount
+                });
+            }
+        });
+        
+        document.getElementById('itemsData').value = JSON.stringify(items);
+        invoiceForm.submit();
+    });
+});
+</script>
+{% endblock %}

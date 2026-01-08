@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}支払一覧{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>支払一覧</h2>
+        {% if not user.supplier %}
+        <a href="{% url 'payments:payment_pending_list' %}" class="btn btn-primary">
+            <i class="bi bi-clock"></i> 支払予定一覧
+        </a>
+        {% endif %}
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_status=True show_date_range=True %}
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>支払番号</th>
+                            <th>請求書番号</th>
+                            <th>サプライヤー</th>
+                            <th>支払日</th>
+                            <th>支払金額</th>
+                            <th>支払方法</th>
+                            <th>ステータス</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in page_obj %}
+                        <tr>
+                            <td>{{ payment.payment_number }}</td>
+                            <td>{{ payment.invoice.invoice_number }}</td>
+                            <td>{{ payment.invoice.supplier.company_name }}</td>
+                            <td>{{ payment.payment_date }}</td>
+                            <td class="text-end">¥{{ payment.payment_amount|floatformat:0 }}</td>
+                            <td>{{ payment.payment_method }}</td>
+                            <td>
+                                {% if payment.status == 'scheduled' %}
+                                    <span class="badge bg-secondary">支払予定</span>
+                                {% elif payment.status == 'processing' %}
+                                    <span class="badge bg-warning">処理中</span>
+                                {% elif payment.status == 'completed' %}
+                                    <span class="badge bg-success">支払完了</span>
+                                {% elif payment.status == 'cancelled' %}
+                                    <span class="badge bg-danger">キャンセル</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'payments:payment_detail' payment.pk %}" class="btn btn-sm btn-outline-primary">詳細</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">支払がありません</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

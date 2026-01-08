@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if delivery %}納品情報編集{% else %}納品登録{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-truck"></i> {% if delivery %}納品情報編集{% else %}納品登録{% endif %}</h2>
+        <a href="{% url 'deliveries:delivery_list' %}" class="btn btn-secondary">
+            <i class="bi bi-arrow-left"></i> 戻る
+        </a>
+    </div>
+
+    <form method="post" id="deliveryForm">
+        {% csrf_token %}
+        
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5>基本情報</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.purchase_order.id_for_label }}" class="form-label">
+                            発注書 <span class="text-danger">*</span>
+                        </label>
+                        {{ form.purchase_order }}
+                        {% if form.purchase_order.errors %}
+                            <div class="text-danger">{{ form.purchase_order.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.delivery_date.id_for_label }}" class="form-label">
+                            納品日 <span class="text-danger">*</span>
+                        </label>
+                        {{ form.delivery_date }}
+                        {% if form.delivery_date.errors %}
+                            <div class="text-danger">{{ form.delivery_date.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.delivery_location.id_for_label }}" class="form-label">
+                            納品場所 <span class="text-danger">*</span>
+                        </label>
+                        {{ form.delivery_location }}
+                        {% if form.delivery_location.errors %}
+                            <div class="text-danger">{{ form.delivery_location.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.delivery_method.id_for_label }}" class="form-label">
+                            納品方法
+                        </label>
+                        {{ form.delivery_method }}
+                        {% if form.delivery_method.errors %}
+                            <div class="text-danger">{{ form.delivery_method.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="{{ form.notes.id_for_label }}" class="form-label">
+                        備考
+                    </label>
+                    {{ form.notes }}
+                    {% if form.notes.errors %}
+                        <div class="text-danger">{{ form.notes.errors }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">納品明細</h5>
+                <button type="button" class="btn btn-sm btn-success" id="addItemBtn">
+                    <i class="bi bi-plus-circle"></i> 明細追加
+                </button>
+            </div>
+            <div class="card-body">
+                {{ formset.management_form }}
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="itemsTable">
+                        <thead>
+                            <tr>
+                                <th width="25%">品目名 <span class="text-danger">*</span></th>
+                                <th width="12%">数量 <span class="text-danger">*</span></th>
+                                <th width="10%">単位 <span class="text-danger">*</span></th>
+                                <th width="15%">単価 <span class="text-danger">*</span></th>
+                                <th width="15%">金額</th>
+                                <th width="18%">備考</th>
+                                <th width="5%"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for form in formset %}
+                            <tr class="item-row">
+                                <td>
+                                    {{ form.id }}
+                                    {{ form.item_name }}
+                                </td>
+                                <td>{{ form.quantity }}</td>
+                                <td>{{ form.unit }}</td>
+                                <td>{{ form.unit_price }}</td>
+                                <td>{{ form.amount }}</td>
+                                <td>{{ form.notes }}</td>
+                                <td class="text-center">
+                                    {{ form.DELETE }}
+                                    <button type="button" class="btn btn-sm btn-danger delete-item-btn">削除</button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-secondary">
+                                <td colspan="4" class="text-end"><strong>合計</strong></td>
+                                <td><strong id="totalAmount">¥0</strong></td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <a href="{% url 'deliveries:delivery_list' %}" class="btn btn-secondary">
+                <i class="bi bi-x-circle"></i> キャンセル
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-circle"></i> {% if delivery %}更新{% else %}登録{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let formIndex = {{ formset.total_form_count }};
+    const totalForms = document.querySelector('#id_items-TOTAL_FORMS');
+    
+    function updateTotal() {
+        let total = 0;
+        document.querySelectorAll('.item-row').forEach(row => {
+            if (!row.querySelector('input[name$="-DELETE"]').checked) {
+                const amountInput = row.querySelector('input[name$="-amount"]');
+                if (amountInput && amountInput.value) {
+                    total += parseFloat(amountInput.value) || 0;
+                }
+            }
+        });
+        document.getElementById('totalAmount').textContent = '¥' + total.toLocaleString('ja-JP', {maximumFractionDigits: 0});
+    }
+    
+    function calculateAmount(row) {
+        const quantity = parseFloat(row.querySelector('input[name$="-quantity"]').value) || 0;
+        const unitPrice = parseFloat(row.querySelector('input[name$="-unit_price"]').value) || 0;
+        const amount = quantity * unitPrice;
+        row.querySelector('input[name$="-amount"]').value = amount.toFixed(2);
+        updateTotal();
+    }
+    
+    document.querySelectorAll('.item-row').forEach(row => {
+        row.querySelector('input[name$="-quantity"]').addEventListener('input', () => calculateAmount(row));
+        row.querySelector('input[name$="-unit_price"]').addEventListener('input', () => calculateAmount(row));
+    });
+    
+    document.querySelectorAll('.delete-item-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const row = this.closest('.item-row');
+            const deleteCheckbox = row.querySelector('input[name$="-DELETE"]');
+            deleteCheckbox.checked = true;
+            row.style.display = 'none';
+            updateTotal();
+        });
+    });
+    
+    document.getElementById('addItemBtn').addEventListener('click', function() {
+        const template = document.querySelector('.item-row').cloneNode(true);
+        
+        template.querySelectorAll('input, select, textarea').forEach(input => {
+            const name = input.name.replace(/-\d+-/, `-${formIndex}-`);
+            const id = input.id.replace(/-\d+-/, `-${formIndex}-`);
+            input.name = name;
+            input.id = id;
+            input.value = '';
+            if (input.type === 'checkbox') {
+                input.checked = false;
+            }
+        });
+        
+        template.style.display = '';
+        template.querySelector('input[name$="-quantity"]').addEventListener('input', () => calculateAmount(template));
+        template.querySelector('input[name$="-unit_price"]').addEventListener('input', () => calculateAmount(template));
+        template.querySelector('.delete-item-btn').addEventListener('click', function() {
+            const deleteCheckbox = template.querySelector('input[name$="-DELETE"]');
+            deleteCheckbox.checked = true;
+            template.style.display = 'none';
+            updateTotal();
+        });
+        
+        document.querySelector('#itemsTable tbody').appendChild(template);
+        formIndex++;
+        totalForms.value = formIndex;
+    });
+    
+    updateTotal();
+});
+</script>
+
+<style>
+.item-row input[name$="-DELETE"] {
+    display: none;
+}
+</style>
+{% endblock %}

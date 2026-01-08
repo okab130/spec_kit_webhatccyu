@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}ダッシュボード - 社内ユーザー{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4"><i class="bi bi-speedometer2"></i> ダッシュボード</h2>
+
+    <!-- 統計情報カード -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-building"></i> 承認済サプライヤー</h5>
+                    <h2 class="card-text">{{ stats.total_suppliers }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-file-earmark-text"></i> 契約数</h5>
+                    <h2 class="card-text">{{ stats.total_contracts }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-warning">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-receipt"></i> 承認待ち請求書</h5>
+                    <h2 class="card-text">{{ stats.pending_invoices }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-cash-coin"></i> 完了支払</h5>
+                    <h2 class="card-text">{{ stats.completed_payments }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- アラート情報 -->
+    <div class="row mb-4">
+        {% if pending_suppliers_count > 0 %}
+        <div class="col-md-6">
+            <div class="alert alert-warning" role="alert">
+                <h5 class="alert-heading"><i class="bi bi-exclamation-triangle"></i> 承認待ちサプライヤー</h5>
+                <p>{{ pending_suppliers_count }}件のサプライヤー登録申請が承認待ちです。</p>
+                <hr>
+                <a href="{% url 'suppliers:pending_list' %}" class="btn btn-warning btn-sm">確認する</a>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if pending_approvals_count > 0 %}
+        <div class="col-md-6">
+            <div class="alert alert-info" role="alert">
+                <h5 class="alert-heading"><i class="bi bi-clipboard-check"></i> 承認待ち見積依頼</h5>
+                <p>{{ pending_approvals_count }}件の見積依頼が承認待ちです。</p>
+                <hr>
+                <a href="{% url 'quotations:request_list' %}" class="btn btn-info btn-sm">確認する</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 見積依頼ステータス -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-graph-up"></i> 見積依頼ステータス</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <h3>{{ quotation_requests.draft }}</h3>
+                            <p class="text-muted">下書き</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h3>{{ quotation_requests.sent }}</h3>
+                            <p class="text-muted">送信済み</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h3>{{ quotation_requests.received }}</h3>
+                            <p class="text-muted">回答受信</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <!-- 納品予定 -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-truck"></i> 今後の納品予定（7日以内）</h5>
+                    <a href="{% url 'orders:purchase_order_list' %}" class="btn btn-sm btn-outline-primary">すべて表示</a>
+                </div>
+                <div class="card-body">
+                    {% if upcoming_deliveries %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>発注番号</th>
+                                    <th>サプライヤー</th>
+                                    <th>納期</th>
+                                    <th>ステータス</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for po in upcoming_deliveries %}
+                                <tr>
+                                    <td><a href="{% url 'orders:purchase_order_detail' po.id %}">{{ po.order_number }}</a></td>
+                                    <td>{{ po.contract.quotation.supplier.company_name }}</td>
+                                    <td>{{ po.delivery_date|date:"Y/m/d" }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if po.status == 'issued' %}warning{% else %}info{% endif %}">
+                                            {{ po.get_status_display }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">7日以内の納品予定はありません。</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 支払予定 -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-currency-yen"></i> 今後の支払予定（7日以内）</h5>
+                    <a href="{% url 'payments:payment_pending_list' %}" class="btn btn-sm btn-outline-primary">すべて表示</a>
+                </div>
+                <div class="card-body">
+                    {% if upcoming_payments %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>請求書番号</th>
+                                    <th>サプライヤー</th>
+                                    <th>支払期限</th>
+                                    <th>金額</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for invoice in upcoming_payments %}
+                                <tr>
+                                    <td><a href="{% url 'payments:invoice_detail' invoice.id %}">{{ invoice.invoice_number }}</a></td>
+                                    <td>{{ invoice.supplier.company_name }}</td>
+                                    <td>{{ invoice.payment_due_date|date:"Y/m/d" }}</td>
+                                    <td class="text-end">¥{{ invoice.total|floatformat:0|intcomma }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">7日以内の支払予定はありません。</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最近の見積依頼 -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-clock-history"></i> 最近の見積依頼</h5>
+                    <a href="{% url 'quotations:request_list' %}" class="btn btn-sm btn-outline-primary">すべて表示</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_requests %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>依頼番号</th>
+                                    <th>件名</th>
+                                    <th>契約種類</th>
+                                    <th>回答期限</th>
+                                    <th>ステータス</th>
+                                    <th>作成日</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for request in recent_requests %}
+                                <tr>
+                                    <td><a href="{% url 'quotations:request_detail' request.id %}">{{ request.request_number }}</a></td>
+                                    <td>{{ request.title }}</td>
+                                    <td>{{ request.get_contract_type_display }}</td>
+                                    <td>{{ request.response_deadline|date:"Y/m/d" }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if request.status == 'draft' %}secondary{% elif request.status == 'sent' %}primary{% else %}success{% endif %}">
+                                            {{ request.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ request.created_at|date:"Y/m/d H:i" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">まだ見積依頼がありません。</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}ファイル削除確認 - {{ file.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow border-danger">
+            <div class="card-header bg-danger text-white">
+                <h4 class="mb-0"><i class="bi bi-exclamation-triangle"></i> ファイル削除確認</h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <h5><i class="bi bi-exclamation-triangle-fill"></i> 警告</h5>
+                    <p class="mb-0">
+                        ファイル「<strong>{{ file.name }}</strong>」を削除しようとしています。<br>
+                        <strong>この操作は取り消せません。</strong>
+                    </p>
+                </div>
+                
+                <div class="card bg-light mb-3">
+                    <div class="card-body">
+                        <h6>削除対象:</h6>
+                        <ul class="mb-0">
+                            <li>ファイル名: <strong>{{ file.name }}</strong></li>
+                            <li>フォルダ: {{ file.folder.get_full_path }}</li>
+                            <li>ファイルサイズ: {{ file.file_size|filesizeformat }}</li>
+                            <li>アップロード日: {{ file.uploaded_at|date:"Y/m/d H:i" }}</li>
+                            <li>アップロード者: {{ file.uploaded_by.email }}</li>
+                            {% if file.description %}
+                                <li>説明: {{ file.description }}</li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <i class="bi bi-trash"></i> 削除を実行
+                        </button>
+                        <a href="{% url 'storage:folder_detail' file.folder.id %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

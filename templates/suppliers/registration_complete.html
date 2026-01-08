@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}登録完了 - WEB発注システム{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-body text-center py-5">
+                <div class="mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" fill="#28a745" class="bi bi-check-circle" viewBox="0 0 16 16">
+                        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                        <path d="M10.97 4.97a.235.235 0 0 0-.02.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05z"/>
+                    </svg>
+                </div>
+                
+                <h2 class="mb-3">登録申請を受け付けました</h2>
+                
+                <p class="lead text-muted mb-4">
+                    取引先登録申請が正常に送信されました。<br>
+                    管理者による承認をお待ちください。
+                </p>
+                
+                <div class="alert alert-info text-start">
+                    <h6><i class="bi bi-info-circle"></i> 今後の流れ</h6>
+                    <ol class="mb-0">
+                        <li class="mb-2">管理者が申請内容を確認します</li>
+                        <li class="mb-2">承認が完了すると、ご登録のメールアドレスにログインパスワードが送信されます</li>
+                        <li>メールアドレスとパスワードを使用して、システムにログインできるようになります</li>
+                    </ol>
+                </div>
+                
+                <div class="alert alert-warning text-start mt-3">
+                    <strong><i class="bi bi-exclamation-triangle"></i> 注意事項</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>承認には1〜3営業日程度かかる場合があります</li>
+                        <li>メールが届かない場合は、迷惑メールフォルダをご確認ください</li>
+                        <li>ご不明な点がございましたら、システム管理者にお問い合わせください</li>
+                    </ul>
+                </div>
+                
+                <div class="mt-4">
+                    <a href="/" class="btn btn-primary btn-lg">トップページに戻る</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

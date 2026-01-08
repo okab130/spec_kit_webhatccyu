@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}見積依頼一覧（サプライヤー）{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2><i class="fas fa-file-invoice"></i> 見積依頼一覧</h2>
+        </div>
+    </div>
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_response_status=True show_contract_type=True %}
+
+    <!-- 一覧 -->
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>見積依頼番号</th>
+                            <th>件名</th>
+                            <th>契約種類</th>
+                            <th>回答期限</th>
+                            <th>通知日時</th>
+                            <th>回答状況</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rs in page_obj %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'quotations:request_detail' rs.request.pk %}">
+                                    {{ rs.request.request_number }}
+                                </a>
+                            </td>
+                            <td>{{ rs.request.title }}</td>
+                            <td>{{ rs.request.get_contract_type_display }}</td>
+                            <td>{{ rs.request.response_deadline|date:"Y/m/d" }}</td>
+                            <td>{{ rs.notified_at|date:"Y/m/d H:i" }}</td>
+                            <td>
+                                {% if rs.responded_at %}
+                                <span class="badge bg-success">回答済み</span><br>
+                                <small class="text-muted">{{ rs.responded_at|date:"Y/m/d H:i" }}</small>
+                                {% else %}
+                                <span class="badge bg-warning">未回答</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'quotations:request_detail' rs.request.pk %}" class="btn btn-sm btn-info">
+                                    <i class="fas fa-eye"></i> 詳細
+                                </a>
+                                <a href="{% url 'quotations:quotation_respond' rs.request.pk %}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-edit"></i> 
+                                    {% if rs.responded_at %}編集{% else %}回答{% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                見積依頼がありません
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

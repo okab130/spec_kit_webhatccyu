@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+
+{% block title %}契約作成{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>契約作成</h2>
+    
+    {% if quotation %}
+    <div class="alert alert-info">
+        見積 <strong>{{ quotation.quotation_number }}</strong> から契約を作成します
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" id="contractForm">
+        {% csrf_token %}
+        
+        <!-- 基本情報 -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5>基本情報</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">見積選択 <span class="text-danger">*</span></label>
+                        {{ form.quotation }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">契約日 <span class="text-danger">*</span></label>
+                        {{ form.contract_date }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">契約開始日 <span class="text-danger">*</span></label>
+                        {{ form.start_date }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">契約終了日</label>
+                        {{ form.end_date }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">契約金額 <span class="text-danger">*</span></label>
+                        {{ form.contract_amount }}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">契約書ファイル</label>
+                        {{ form.contract_file }}
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">契約条件</label>
+                        {{ form.terms }}
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">備考</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 契約明細 -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5>契約明細</h5>
+            </div>
+            <div class="card-body">
+                {{ formset.management_form }}
+                <table class="table table-sm" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th>品名 <span class="text-danger">*</span></th>
+                            <th width="100">数量 <span class="text-danger">*</span></th>
+                            <th width="80">単位</th>
+                            <th width="150">単価 <span class="text-danger">*</span></th>
+                            <th width="150">金額</th>
+                            <th width="200">備考</th>
+                            <th width="80">削除</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for form in formset %}
+                        <tr class="item-row">
+                            <td>
+                                {{ form.id }}
+                                {{ form.item_name }}
+                            </td>
+                            <td>{{ form.quantity }}</td>
+                            <td>{{ form.unit }}</td>
+                            <td>{{ form.unit_price }}</td>
+                            <td>{{ form.amount }}</td>
+                            <td>{{ form.notes }}</td>
+                            <td>{{ form.DELETE }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="addItemBtn">
+                    <i class="bi bi-plus-circle"></i> 明細を追加
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">契約を作成</button>
+            <a href="{% url 'contracts:contract_list' %}" class="btn btn-secondary">キャンセル</a>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 明細の計算
+    document.querySelectorAll('.item-row').forEach(function(row) {
+        const quantityInput = row.querySelector('input[name$="-quantity"]');
+        const unitPriceInput = row.querySelector('input[name$="-unit_price"]');
+        const amountInput = row.querySelector('input[name$="-amount"]');
+        
+        function calculateAmount() {
+            const quantity = parseFloat(quantityInput.value) || 0;
+            const unitPrice = parseFloat(unitPriceInput.value) || 0;
+            amountInput.value = Math.round(quantity * unitPrice);
+        }
+        
+        if (quantityInput && unitPriceInput && amountInput) {
+            quantityInput.addEventListener('input', calculateAmount);
+            unitPriceInput.addEventListener('input', calculateAmount);
+        }
+    });
+    
+    // 明細追加ボタン（簡易版）
+    document.getElementById('addItemBtn').addEventListener('click', function() {
+        alert('明細の追加はフォーム送信後に再編集してください');
+    });
+});
+</script>
+{% endblock %}

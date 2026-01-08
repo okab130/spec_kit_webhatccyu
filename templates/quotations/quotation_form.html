@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}見積回答{% endblock %}
+
+{% block extra_css %}
+<style>
+    .formset-row {
+        border: 1px solid #dee2e6;
+        border-radius: 0.25rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background-color: #f8f9fa;
+    }
+    .formset-row.deleted {
+        opacity: 0.5;
+        background-color: #ffebee;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2><i class="fas fa-file-invoice-dollar"></i> 見積回答</h2>
+        </div>
+    </div>
+
+    <!-- 見積依頼情報 -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">見積依頼情報</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <strong>見積依頼番号:</strong> {{ quotation_request.request_number }}
+                </div>
+                <div class="col-md-6">
+                    <strong>回答期限:</strong> {{ quotation_request.response_deadline|date:"Y/m/d" }}
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-md-12">
+                    <strong>件名:</strong> {{ quotation_request.title }}
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-md-12">
+                    <strong>依頼内容:</strong><br>
+                    {{ quotation_request.description|linebreaksbr }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" id="quotation-form">
+        {% csrf_token %}
+        
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">見積情報</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">見積有効期限 *</label>
+                        {{ form.valid_until }}
+                        {% if form.valid_until.errors %}
+                        <div class="text-danger">{{ form.valid_until.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">納期</label>
+                        {{ form.delivery_date }}
+                        {% if form.delivery_date.errors %}
+                        <div class="text-danger">{{ form.delivery_date.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">支払条件</label>
+                        {{ form.payment_terms }}
+                        {% if form.payment_terms.errors %}
+                        <div class="text-danger">{{ form.payment_terms.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">備考</label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                        <div class="text-danger">{{ form.notes.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">見積明細</h5>
+                <button type="button" class="btn btn-sm btn-success" id="add-item">
+                    <i class="fas fa-plus"></i> 明細追加
+                </button>
+            </div>
+            <div class="card-body">
+                {{ formset.management_form }}
+                <div id="formset-container">
+                    {% for form in formset %}
+                    <div class="formset-row">
+                        {{ form.id }}
+                        {{ form.DELETE }}
+                        <div class="row">
+                            <div class="col-md-3 mb-2">
+                                <label class="form-label">品名 *</label>
+                                {{ form.item_name }}
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label class="form-label">数量 *</label>
+                                {{ form.quantity }}
+                            </div>
+                            <div class="col-md-1 mb-2">
+                                <label class="form-label">単位 *</label>
+                                {{ form.unit }}
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label class="form-label">単価 *</label>
+                                {{ form.unit_price }}
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <label class="form-label">金額</label>
+                                {{ form.amount }}
+                            </div>
+                            <div class="col-md-2 mb-2 d-flex align-items-end">
+                                <button type="button" class="btn btn-sm btn-danger delete-item w-100">
+                                    <i class="fas fa-trash"></i> 削除
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <label class="form-label">備考</label>
+                                {{ form.notes }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- 合計金額表示 -->
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-8 text-end">
+                                        <strong>小計:</strong>
+                                    </div>
+                                    <div class="col-md-4 text-end">
+                                        <span id="subtotal">¥0</span>
+                                    </div>
+                                </div>
+                                <div class="row mt-2">
+                                    <div class="col-md-8 text-end">
+                                        <strong>消費税(10%):</strong>
+                                    </div>
+                                    <div class="col-md-4 text-end">
+                                        <span id="tax">¥0</span>
+                                    </div>
+                                </div>
+                                <div class="row mt-2">
+                                    <div class="col-md-8 text-end">
+                                        <h5><strong>合計:</strong></h5>
+                                    </div>
+                                    <div class="col-md-4 text-end">
+                                        <h5><strong id="total">¥0</strong></h5>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between">
+            <a href="{% url 'quotations:request_detail' quotation_request.pk %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> 戻る
+            </a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-paper-plane"></i> 
+                {% if quotation %}更新{% else %}提出{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 明細追加
+    document.getElementById('add-item').addEventListener('click', function() {
+        const container = document.getElementById('formset-container');
+        const totalForms = document.querySelector('[name$="TOTAL_FORMS"]');
+        const formCount = parseInt(totalForms.value);
+        
+        const firstForm = container.querySelector('.formset-row');
+        const emptyForm = firstForm.cloneNode(true);
+        
+        // フォームのname属性を更新
+        emptyForm.innerHTML = emptyForm.innerHTML.replace(/items-\d+-/g, `items-${formCount}-`);
+        
+        // 入力値をクリア
+        emptyForm.querySelectorAll('input, textarea, select').forEach(input => {
+            if (!input.name.includes('DELETE')) {
+                input.value = '';
+            }
+        });
+        emptyForm.classList.remove('deleted');
+        
+        container.appendChild(emptyForm);
+        totalForms.value = formCount + 1;
+    });
+
+    // 明細削除
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.delete-item')) {
+            const row = e.target.closest('.formset-row');
+            const deleteInput = row.querySelector('[name$="DELETE"]');
+            if (deleteInput) {
+                deleteInput.checked = true;
+                row.classList.add('deleted');
+            } else {
+                row.remove();
+            }
+            calculateTotal();
+        }
+    });
+
+    // 金額自動計算
+    document.addEventListener('input', function(e) {
+        if (e.target.matches('[name*="quantity"], [name*="unit_price"]')) {
+            const row = e.target.closest('.formset-row');
+            if (!row.classList.contains('deleted')) {
+                const quantity = parseFloat(row.querySelector('[name*="quantity"]').value) || 0;
+                const unitPrice = parseFloat(row.querySelector('[name*="unit_price"]').value) || 0;
+                const amount = quantity * unitPrice;
+                row.querySelector('[name*="amount"]').value = Math.floor(amount);
+            }
+            calculateTotal();
+        }
+    });
+
+    // 合計計算
+    function calculateTotal() {
+        let subtotal = 0;
+        document.querySelectorAll('.formset-row').forEach(row => {
+            if (!row.classList.contains('deleted')) {
+                const amount = parseFloat(row.querySelector('[name*="amount"]').value) || 0;
+                subtotal += amount;
+            }
+        });
+        
+        const tax = Math.floor(subtotal * 0.1);
+        const total = subtotal + tax;
+        
+        document.getElementById('subtotal').textContent = '¥' + subtotal.toLocaleString();
+        document.getElementById('tax').textContent = '¥' + tax.toLocaleString();
+        document.getElementById('total').textContent = '¥' + total.toLocaleString();
+    }
+
+    // 初期表示時の計算
+    calculateTotal();
+});
+</script>
+{% endblock %}

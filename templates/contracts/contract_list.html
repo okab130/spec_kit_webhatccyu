@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}契約一覧{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>契約一覧</h2>
+        {% if user.user_type == 'internal' %}
+        <a href="{% url 'contracts:contract_create' %}" class="btn btn-primary">新規契約作成</a>
+        {% endif %}
+    </div>
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_status=True show_date_range=True %}
+
+    <!-- 契約一覧テーブル -->
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>契約番号</th>
+                        <th>サプライヤー</th>
+                        <th>契約日</th>
+                        <th>契約金額</th>
+                        <th>ステータス</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for contract in page_obj %}
+                    <tr>
+                        <td>{{ contract.contract_number }}</td>
+                        <td>{{ contract.quotation.supplier.company_name }}</td>
+                        <td>{{ contract.contract_date }}</td>
+                        <td class="text-end">¥{{ contract.contract_amount|floatformat:0 }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if contract.status == 'active' %}bg-success
+                                {% elif contract.status == 'approved' %}bg-info
+                                {% elif contract.status == 'pending' %}bg-warning
+                                {% elif contract.status == 'completed' %}bg-secondary
+                                {% else %}bg-light text-dark{% endif %}">
+                                {{ contract.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{% url 'contracts:contract_detail' contract.pk %}" class="btn btn-sm btn-outline-primary">詳細</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">契約がありません</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

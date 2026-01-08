@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ folder.name }} - ストレージ{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'storage:home' %}">ストレージ</a></li>
+                {% if folder.parent %}
+                    {% with parent=folder.parent %}
+                        {% if parent.parent %}
+                            <li class="breadcrumb-item">...</li>
+                        {% endif %}
+                        <li class="breadcrumb-item"><a href="{% url 'storage:folder_detail' parent.id %}">{{ parent.name }}</a></li>
+                    {% endwith %}
+                {% endif %}
+                <li class="breadcrumb-item active">{{ folder.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2><i class="bi bi-folder-fill text-warning"></i> {{ folder.name }}</h2>
+            <div>
+                <a href="{% url 'storage:create_subfolder' folder.id %}" class="btn btn-outline-primary me-2">
+                    <i class="bi bi-folder-plus"></i> サブフォルダ作成
+                </a>
+                <a href="{% url 'storage:upload_file' folder.id %}" class="btn btn-primary me-2">
+                    <i class="bi bi-upload"></i> ファイルアップロード
+                </a>
+                <a href="{% url 'storage:delete_folder' folder.id %}" class="btn btn-outline-danger">
+                    <i class="bi bi-trash"></i> フォルダ削除
+                </a>
+            </div>
+        </div>
+        {% if folder.description %}
+            <p class="text-muted mt-2">{{ folder.description }}</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if subfolders %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> サブフォルダ ({{ subfolders|length }})</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for subfolder in subfolders %}
+                    <a href="{% url 'storage:folder_detail' subfolder.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="bi bi-folder-fill text-warning"></i>
+                            <strong>{{ subfolder.name }}</strong>
+                            {% if subfolder.description %}
+                                <br><small class="text-muted">{{ subfolder.description }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="text-muted">
+                            <small>{{ subfolder.created_at|date:"Y/m/d H:i" }}</small>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-file-earmark"></i> ファイル ({{ files|length }})</h5>
+            </div>
+            {% if files %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>ファイル名</th>
+                                <th>サイズ</th>
+                                <th>アップロード日時</th>
+                                <th>アップロード者</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for file in files %}
+                                <tr>
+                                    <td>
+                                        <i class="bi bi-file-earmark-fill text-primary"></i>
+                                        {{ file.name }}
+                                        {% if file.description %}
+                                            <br><small class="text-muted">{{ file.description }}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if file.file_size < 1024 %}
+                                            {{ file.file_size }} B
+                                        {% elif file.file_size < 1048576 %}
+                                            {{ file.file_size|filesizeformat }}
+                                        {% else %}
+                                            {{ file.file_size|filesizeformat }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ file.uploaded_at|date:"Y/m/d H:i" }}</td>
+                                    <td>{{ file.uploaded_by.email }}</td>
+                                    <td>
+                                        <a href="{% url 'storage:download_file' file.id %}" class="btn btn-sm btn-outline-primary me-1">
+                                            <i class="bi bi-download"></i> ダウンロード
+                                        </a>
+                                        <a href="{% url 'storage:delete_file' file.id %}" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="card-body">
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-info-circle"></i> ファイルがありません。ファイルをアップロードしてください。
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

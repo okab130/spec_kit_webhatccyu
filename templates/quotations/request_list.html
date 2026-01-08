@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}見積依頼一覧{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h2><i class="fas fa-file-invoice"></i> 見積依頼一覧</h2>
+        </div>
+        <div class="col-md-6 text-end">
+            <a href="{% url 'quotations:request_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> 新規見積依頼
+            </a>
+        </div>
+    </div>
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_status=True show_contract_type=True show_date_range=True %}
+
+    <!-- 一覧 -->
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>見積依頼番号</th>
+                            <th>件名</th>
+                            <th>契約種類</th>
+                            <th>回答期限</th>
+                            <th>ステータス</th>
+                            <th>作成日</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for request_obj in page_obj %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'quotations:request_detail' request_obj.pk %}">
+                                    {{ request_obj.request_number }}
+                                </a>
+                            </td>
+                            <td>{{ request_obj.title }}</td>
+                            <td>{{ request_obj.get_contract_type_display }}</td>
+                            <td>{{ request_obj.response_deadline|date:"Y/m/d" }}</td>
+                            <td>
+                                <span class="badge 
+                                    {% if request_obj.status == 'draft' %}bg-secondary
+                                    {% elif request_obj.status == 'sent' %}bg-primary
+                                    {% elif request_obj.status == 'responded' %}bg-info
+                                    {% elif request_obj.status == 'selected' %}bg-success
+                                    {% else %}bg-dark{% endif %}">
+                                    {{ request_obj.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ request_obj.created_at|date:"Y/m/d H:i" }}</td>
+                            <td>
+                                <a href="{% url 'quotations:request_detail' request_obj.pk %}" class="btn btn-sm btn-info">
+                                    <i class="fas fa-eye"></i> 詳細
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                見積依頼がありません
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

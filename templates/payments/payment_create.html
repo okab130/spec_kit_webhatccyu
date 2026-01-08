@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}支払処理{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>支払処理</h2>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0">請求書情報</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-sm">
+                <tr>
+                    <th width="150">請求書番号:</th>
+                    <td>{{ invoice.invoice_number }}</td>
+                </tr>
+                <tr>
+                    <th>サプライヤー:</th>
+                    <td>{{ invoice.supplier.company_name }}</td>
+                </tr>
+                <tr>
+                    <th>請求日:</th>
+                    <td>{{ invoice.invoice_date }}</td>
+                </tr>
+                <tr>
+                    <th>支払期限:</th>
+                    <td>{{ invoice.payment_due_date }}</td>
+                </tr>
+                <tr>
+                    <th>合計金額:</th>
+                    <td class="text-primary fw-bold">¥{{ invoice.total|floatformat:0 }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0">支払情報入力</h5>
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.payment_date.id_for_label }}" class="form-label">支払日 *</label>
+                        {{ form.payment_date }}
+                        {% if form.payment_date.errors %}
+                            <div class="text-danger">{{ form.payment_date.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.payment_amount.id_for_label }}" class="form-label">支払金額 *</label>
+                        {{ form.payment_amount }}
+                        {% if form.payment_amount.errors %}
+                            <div class="text-danger">{{ form.payment_amount.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.payment_method.id_for_label }}" class="form-label">支払方法 *</label>
+                        {{ form.payment_method }}
+                        {% if form.payment_method.errors %}
+                            <div class="text-danger">{{ form.payment_method.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ form.transfer_fee.id_for_label }}" class="form-label">振込手数料</label>
+                        {{ form.transfer_fee }}
+                        {% if form.transfer_fee.errors %}
+                            <div class="text-danger">{{ form.transfer_fee.errors }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="{{ form.notes.id_for_label }}" class="form-label">備考</label>
+                    {{ form.notes }}
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'payments:payment_pending_list' %}" class="btn btn-secondary">キャンセル</a>
+                    <button type="submit" class="btn btn-success">支払を処理</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

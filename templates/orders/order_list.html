@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}発注書一覧{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>発注書一覧</h2>
+        {% if user.user_type == 'internal' %}
+        <a href="{% url 'orders:order_create' %}" class="btn btn-primary">新規発注書作成</a>
+        {% endif %}
+    </div>
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_status=True show_date_range=True %}
+
+    <!-- 発注書一覧テーブル -->
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>発注番号</th>
+                        <th>契約番号</th>
+                        <th>サプライヤー</th>
+                        <th>発注日</th>
+                        <th>納品希望日</th>
+                        <th>発注金額</th>
+                        <th>ステータス</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in page_obj %}
+                    <tr>
+                        <td>{{ order.order_number }}</td>
+                        <td>{{ order.contract.contract_number }}</td>
+                        <td>{{ order.contract.quotation.supplier.company_name }}</td>
+                        <td>{{ order.order_date }}</td>
+                        <td>{{ order.delivery_date }}</td>
+                        <td class="text-end">¥{{ order.total_amount|floatformat:0 }}</td>
+                        <td>
+                            <span class="badge 
+                                {% if order.status == 'completed' %}bg-success
+                                {% elif order.status == 'delivered' %}bg-info
+                                {% elif order.status == 'in_progress' %}bg-primary
+                                {% elif order.status == 'confirmed' %}bg-warning
+                                {% elif order.status == 'issued' %}bg-secondary
+                                {% else %}bg-light text-dark{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{% url 'orders:order_detail' order.pk %}" class="btn btn-sm btn-outline-primary">詳細</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted">発注書がありません</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

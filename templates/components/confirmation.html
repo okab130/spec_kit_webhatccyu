@@ -1,0 +1,43 @@
+{% comment %}
+Confirmation Dialog Component
+This adds JavaScript to show confirmation dialogs for dangerous actions
+
+Usage:
+Add data-confirm attribute to buttons/links that need confirmation
+<a href="#" class="btn btn-danger" data-confirm="本当に削除しますか？" data-confirm-title="削除確認">削除</a>
+{% endcomment %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 確認ダイアログの処理
+    document.querySelectorAll('[data-confirm]').forEach(function(element) {
+        element.addEventListener('click', function(e) {
+            const message = this.getAttribute('data-confirm');
+            const title = this.getAttribute('data-confirm-title') || '確認';
+            
+            if (!confirm(message)) {
+                e.preventDefault();
+                return false;
+            }
+        });
+    });
+    
+    // 削除ボタンに自動的に確認ダイアログを追加
+    document.querySelectorAll('.btn-danger:not([data-confirm])').forEach(function(button) {
+        if (button.textContent.includes('削除') || button.textContent.includes('削除する')) {
+            button.setAttribute('data-confirm', '本当に削除しますか？この操作は取り消せません。');
+        }
+    });
+    
+    // フォームの送信確認
+    document.querySelectorAll('form[data-confirm-submit]').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            const message = this.getAttribute('data-confirm-submit');
+            if (!confirm(message)) {
+                e.preventDefault();
+                return false;
+            }
+        });
+    });
+});
+</script>

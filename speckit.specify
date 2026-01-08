@@ -1,0 +1,1673 @@
+# システム仕様書 (speckit.specify) - プロトタイプ版
+
+## 1. システム概要
+
+### 1.1 システム名
+B2B WEB発注管理システム（プロトタイプ）
+
+### 1.2 システムの目的
+サプライヤと社内利用者間の発注業務（見積依頼～支払）のプロトタイプを開発し、コンセプト検証を行う。
+
+### 1.3 プロトタイプスコープ
+- ローカル開発環境での動作確認
+- 基本的なワークフローの実装
+- UI/UXの検証
+- データモデルの妥当性確認
+
+### 1.4 技術構成（ローカル開発環境）
+- **言語**: Python 3.11+
+- **フレームワーク**: Django 5.0+
+- **データベース**: PostgreSQL（ローカル環境）
+  - DB名: `postgres`
+  - スキーマ名: `webhaccyu`
+  - ユーザー: `postgres`
+  - パスワード: `pass`
+- **Webサーバー**: Django開発サーバー（python manage.py runserver）
+- **フロントエンド**: Django Templates + Bootstrap 5 + JavaScript
+
+---
+
+## 2. システムアーキテクチャ（プロトタイプ）
+
+### 2.1 アーキテクチャ構成
+```
+┌─────────────────┐
+│    Browser      │
+│  (localhost)    │
+└────────┬────────┘
+         │ HTTP (localhost:8000)
+┌────────▼────────────────────┐
+│  Django Development Server  │
+│  ┌────────────────────────┐ │
+│  │ Views / Templates      │ │
+│  ├────────────────────────┤ │
+│  │ Business Logic         │ │
+│  ├────────────────────────┤ │
+│  │ Models (Django ORM)    │ │
+│  └────────────────────────┘ │
+└────────┬────────────────────┘
+         │
+┌────────▼────────────────────┐
+│  PostgreSQL                 │
+│  (Local Database)           │
+└─────────────────────────────┘
+```
+
+### 2.2 Djangoプロジェクト構成
+```
+procurement_prototype/
+├── manage.py
+├── requirements.txt
+├── .env                       # 環境変数（Git管理外）
+├── .gitignore
+├── README.md
+├── config/                    # プロジェクト設定
+│   ├── __init__.py
+│   ├── settings.py           # 開発環境設定（PostgreSQL接続設定）
+│   ├── urls.py               # URLルーティング
+│   ├── wsgi.py
+│   └── asgi.py
+├── apps/
+│   ├── __init__.py
+│   ├── accounts/             # ユーザー・認証管理
+│   │   ├── models.py
+│   │   ├── views.py
+│   │   ├── forms.py
+│   │   ├── urls.py
+│   │   └── templates/
+│   ├── suppliers/            # サプライヤ管理
+│   ├── storage/              # ストレージ管理（新規）
+│   │   ├── models.py         # Folder, File, AccessLog
+│   │   ├── views.py          # フォルダ・ファイル操作
+│   │   ├── forms.py          # アップロードフォーム
+│   │   ├── utils.py          # ファイル処理ユーティリティ
+│   │   ├── urls.py
+│   │   └── templates/
+│   │       └── storage/
+│   │           ├── folder_list.html
+│   │           ├── file_list.html
+│   │           └── upload.html
+│   ├── quotations/           # 見積管理
+│   ├── contracts/            # 契約管理
+│   ├── orders/               # 発注管理
+│   ├── deliveries/           # 納品管理
+│   ├── acceptances/          # 検収管理
+│   ├── payments/             # 支払管理
+│   ├── workflows/            # ワークフロー・承認管理
+│   ├── notifications/        # 通知管理（簡易版）
+│   └── common/               # 共通機能
+│       ├── models.py         # 監査ログ、添付ファイル
+│       ├── mixins.py         # 共通Mixin
+│       └── utils.py          # ユーティリティ
+├── static/                   # 静的ファイル
+│   ├── css/
+│   ├── js/
+│   └── img/
+├── media/                    # アップロードファイル（Git管理外）
+│   ├── storage/              # サプライヤストレージ（新規）
+│   │   ├── 1/                # サプライヤーID別
+│   │   ├── 2/
+│   │   └── ...
+│   ├── quotations/
+│   ├── contracts/
+│   ├── deliveries/
+│   └── invoices/
+└── templates/                # 共通テンプレート
+    ├── base.html
+    ├── dashboard.html
+    └── includes/
+        ├── header.html
+        ├── sidebar.html
+        └── messages.html
+```
+
+---
+
+## 3. データベース設計
+
+### 3.1 ER図概要
+```
+User ──┬── Supplier
+       └── InternalUser
+              │
+              ├── QuotationRequest ──> Quotation
+              │         │
+              │         └─> QuotationApproval
+              │
+              ├── Contract ──> ContractApproval
+              │     │
+              │     └─> PurchaseOrder
+              │            │
+              │            ├─> Delivery
+              │            │      │
+              │            │      └─> Acceptance ──> AcceptanceApproval
+              │            │
+              │            └─> Invoice ──> Payment
+              │
+              └── AuditLog
+```
+
+**データベース構成**:
+- **データベース名**: `postgres`
+- **スキーマ名**: `webhaccyu`
+- **接続ユーザー**: `postgres`
+- **全テーブルは `webhaccyu` スキーマ内に作成**
+
+### 3.2 主要テーブル定義
+
+**注意**: 全テーブルは `webhaccyu` スキーマ内に作成されます。
+
+#### 3.2.1 webhaccyu.accounts_user (ユーザーテーブル)
+Django標準のAbstractUserを拡張
+```
+- id: BIGSERIAL PRIMARY KEY
+- email: VARCHAR(254) UNIQUE NOT NULL  # メールアドレス（ログインID）
+- username: VARCHAR(150) UNIQUE         # 自動生成（emailベース）
+- password: VARCHAR(128) NOT NULL
+- first_name: VARCHAR(150)
+- last_name: VARCHAR(150)
+- user_type: VARCHAR(20) NOT NULL  # 'internal', 'supplier'
+- is_active: BOOLEAN DEFAULT TRUE
+- is_staff: BOOLEAN DEFAULT FALSE
+- date_joined: TIMESTAMP NOT NULL
+- last_login: TIMESTAMP
+```
+
+**重要**: 
+- USERNAME_FIELD = 'email' として、メールアドレスでログイン
+- 全テーブルは `webhaccyu` スキーマ内に作成
+- テーブル名: `webhaccyu.accounts_user`
+
+#### 3.2.2 webhaccyu.accounts_internaluser (社内ユーザー)
+```
+- id: BIGSERIAL PRIMARY KEY
+- user_id: BIGINT REFERENCES accounts_user(id) UNIQUE
+- employee_code: VARCHAR(50) UNIQUE NOT NULL
+- department: VARCHAR(100) NOT NULL
+- role: VARCHAR(50) NOT NULL  # 'requester', 'approver', 'accounting', 'admin'
+- approval_limit: DECIMAL(15,2)  # 承認権限金額
+```
+
+#### 3.2.3 webhaccyu.suppliers_supplier (サプライヤー)
+```
+- id: BIGSERIAL PRIMARY KEY
+- user_id: BIGINT REFERENCES accounts_user(id) UNIQUE
+- company_name: VARCHAR(200) NOT NULL
+- company_code: VARCHAR(50) UNIQUE NOT NULL
+- postal_code: VARCHAR(10)
+- address: VARCHAR(500)
+- phone: VARCHAR(20)
+- contact_person: VARCHAR(100)
+- bank_name: VARCHAR(100)
+- bank_branch: VARCHAR(100)
+- bank_account_type: VARCHAR(20)
+- bank_account_number: VARCHAR(20)
+- tax_id: VARCHAR(20)
+- is_approved: BOOLEAN DEFAULT FALSE
+- approved_by_id: BIGINT REFERENCES accounts_user(id)
+- approved_at: TIMESTAMP
+- registration_status: VARCHAR(20) DEFAULT 'pending'  # 'pending', 'approved', 'rejected'
+- rejection_reason: TEXT
+- storage_quota: BIGINT DEFAULT 10737418240  # 10GB (バイト単位)
+- storage_used: BIGINT DEFAULT 0
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+**registration_status**:
+- `pending`: 承認待ち
+- `approved`: 承認済み
+- `rejected`: 却下
+
+#### 3.2.4 webhaccyu.storage_folder (ストレージフォルダ)
+```
+- id: BIGSERIAL PRIMARY KEY
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id) ON DELETE CASCADE
+- parent_folder_id: BIGINT REFERENCES storage_folder(id) ON DELETE CASCADE NULL
+- folder_name: VARCHAR(255) NOT NULL
+- folder_path: TEXT NOT NULL  # フルパス（例: /見積書/2024年）
+- description: TEXT
+- created_by_id: BIGINT REFERENCES accounts_user(id)
+- created_at: TIMESTAMP DEFAULT NOW()
+- updated_at: TIMESTAMP
+- UNIQUE(supplier_id, parent_folder_id, folder_name)
+```
+
+#### 3.2.5 webhaccyu.storage_file (ストレージファイル)
+```
+- id: BIGSERIAL PRIMARY KEY
+- folder_id: BIGINT REFERENCES storage_folder(id) ON DELETE CASCADE
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id) ON DELETE CASCADE
+- file_name: VARCHAR(255) NOT NULL  # 保存用ファイル名（UUID等）
+- original_file_name: VARCHAR(255) NOT NULL  # 元のファイル名
+- file_path: TEXT NOT NULL  # 物理パス
+- file_size: BIGINT NOT NULL  # バイト単位
+- file_type: VARCHAR(100)  # MIME type
+- file_extension: VARCHAR(10)
+- description: TEXT
+- uploaded_by_id: BIGINT REFERENCES accounts_user(id)
+- uploaded_at: TIMESTAMP DEFAULT NOW()
+- download_count: INTEGER DEFAULT 0
+- last_downloaded_at: TIMESTAMP
+- is_deleted: BOOLEAN DEFAULT FALSE
+- deleted_at: TIMESTAMP
+- deleted_by_id: BIGINT REFERENCES accounts_user(id)
+```
+
+#### 3.2.6 webhaccyu.storage_access_log (ストレージアクセスログ)
+```
+- id: BIGSERIAL PRIMARY KEY
+- file_id: BIGINT REFERENCES storage_file(id) ON DELETE CASCADE
+- user_id: BIGINT REFERENCES accounts_user(id)
+- action: VARCHAR(20) NOT NULL  # 'upload', 'download', 'view', 'delete'
+- ip_address: INET
+- user_agent: TEXT
+- accessed_at: TIMESTAMP DEFAULT NOW()
+```
+
+#### 3.2.7 webhaccyu.quotations_quotationrequest (見積依頼)
+```
+- id: BIGSERIAL PRIMARY KEY
+- request_number: VARCHAR(50) UNIQUE NOT NULL  # 見積依頼番号
+- title: VARCHAR(200) NOT NULL
+- description: TEXT
+- contract_type: VARCHAR(50) NOT NULL  # 契約種類
+- requester_id: BIGINT REFERENCES accounts_internaluser(id)
+- requested_suppliers: JSONB  # 依頼先サプライヤーIDリスト
+- deadline: DATE NOT NULL
+- budget_amount: DECIMAL(15,2)
+- delivery_location: VARCHAR(200)
+- delivery_date: DATE
+- special_conditions: TEXT
+- status: VARCHAR(50) NOT NULL  # 'draft', 'sent', 'received', 'approved', 'rejected', 'cancelled'
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.5 quotations_quotation (見積)
+```
+- id: BIGSERIAL PRIMARY KEY
+- quotation_number: VARCHAR(50) UNIQUE NOT NULL
+- request_id: BIGINT REFERENCES quotations_quotationrequest(id)
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id)
+- total_amount: DECIMAL(15,2) NOT NULL
+- tax_amount: DECIMAL(15,2) NOT NULL
+- grand_total: DECIMAL(15,2) NOT NULL
+- valid_until: DATE NOT NULL
+- delivery_period: VARCHAR(100)
+- payment_terms: VARCHAR(200)
+- notes: TEXT
+- status: VARCHAR(50) NOT NULL  # 'draft', 'submitted', 'under_review', 'approved', 'rejected'
+- submitted_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.6 quotations_quotationitem (見積明細)
+```
+- id: BIGSERIAL PRIMARY KEY
+- quotation_id: BIGINT REFERENCES quotations_quotation(id)
+- item_number: INTEGER NOT NULL
+- description: VARCHAR(500) NOT NULL
+- quantity: DECIMAL(10,2) NOT NULL
+- unit: VARCHAR(50) NOT NULL
+- unit_price: DECIMAL(15,2) NOT NULL
+- amount: DECIMAL(15,2) NOT NULL
+- notes: VARCHAR(500)
+```
+
+#### 3.2.7 contracts_contract (契約)
+```
+- id: BIGSERIAL PRIMARY KEY
+- contract_number: VARCHAR(50) UNIQUE NOT NULL
+- contract_type: VARCHAR(50) NOT NULL
+- quotation_id: BIGINT REFERENCES quotations_quotation(id)
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id)
+- requester_id: BIGINT REFERENCES accounts_internaluser(id)
+- title: VARCHAR(200) NOT NULL
+- contract_amount: DECIMAL(15,2) NOT NULL
+- start_date: DATE NOT NULL
+- end_date: DATE
+- contract_file: VARCHAR(500)  # PDFファイルパス
+- status: VARCHAR(50) NOT NULL  # 'draft', 'pending_approval', 'approved', 'active', 'completed', 'terminated'
+- signed_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.8 orders_purchaseorder (発注)
+```
+- id: BIGSERIAL PRIMARY KEY
+- po_number: VARCHAR(50) UNIQUE NOT NULL
+- contract_id: BIGINT REFERENCES contracts_contract(id)
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id)
+- requester_id: BIGINT REFERENCES accounts_internaluser(id)
+- total_amount: DECIMAL(15,2) NOT NULL
+- delivery_location: VARCHAR(200) NOT NULL
+- delivery_date: DATE NOT NULL
+- payment_terms: VARCHAR(200)
+- notes: TEXT
+- status: VARCHAR(50) NOT NULL  # 'draft', 'issued', 'confirmed', 'in_delivery', 'completed', 'cancelled'
+- issued_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.9 deliveries_delivery (納品)
+```
+- id: BIGSERIAL PRIMARY KEY
+- delivery_number: VARCHAR(50) UNIQUE NOT NULL
+- purchase_order_id: BIGINT REFERENCES orders_purchaseorder(id)
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id)
+- delivery_date: DATE NOT NULL
+- delivery_location: VARCHAR(200) NOT NULL
+- delivery_file: VARCHAR(500)  # 納品書PDFパス
+- notes: TEXT
+- status: VARCHAR(50) NOT NULL  # 'scheduled', 'delivered', 'accepted', 'rejected'
+- delivered_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.10 acceptances_acceptance (検収)
+```
+- id: BIGSERIAL PRIMARY KEY
+- acceptance_number: VARCHAR(50) UNIQUE NOT NULL
+- delivery_id: BIGINT REFERENCES deliveries_delivery(id)
+- inspector_id: BIGINT REFERENCES accounts_internaluser(id)
+- inspection_date: DATE NOT NULL
+- result: VARCHAR(50) NOT NULL  # 'passed', 'failed', 'conditional'
+- defect_description: TEXT
+- corrective_action: TEXT
+- status: VARCHAR(50) NOT NULL  # 'pending', 'inspecting', 'approved', 'rejected'
+- inspected_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.11 payments_invoice (請求書)
+```
+- id: BIGSERIAL PRIMARY KEY
+- invoice_number: VARCHAR(50) UNIQUE NOT NULL
+- purchase_order_id: BIGINT REFERENCES orders_purchaseorder(id)
+- acceptance_id: BIGINT REFERENCES acceptances_acceptance(id)
+- supplier_id: BIGINT REFERENCES suppliers_supplier(id)
+- invoice_date: DATE NOT NULL
+- payment_due_date: DATE NOT NULL
+- subtotal: DECIMAL(15,2) NOT NULL
+- tax_amount: DECIMAL(15,2) NOT NULL
+- total_amount: DECIMAL(15,2) NOT NULL
+- invoice_file: VARCHAR(500)
+- status: VARCHAR(50) NOT NULL  # 'draft', 'submitted', 'approved', 'paid', 'cancelled'
+- submitted_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.12 payments_payment (支払)
+```
+- id: BIGSERIAL PRIMARY KEY
+- payment_number: VARCHAR(50) UNIQUE NOT NULL
+- invoice_id: BIGINT REFERENCES payments_invoice(id)
+- payment_date: DATE NOT NULL
+- payment_amount: DECIMAL(15,2) NOT NULL
+- payment_method: VARCHAR(50) NOT NULL  # 'bank_transfer', 'check'
+- processor_id: BIGINT REFERENCES accounts_internaluser(id)
+- status: VARCHAR(50) NOT NULL  # 'scheduled', 'processing', 'completed', 'failed'
+- processed_at: TIMESTAMP
+- notes: TEXT
+- created_at: TIMESTAMP NOT NULL
+- updated_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.13 workflows_approval (承認記録)
+```
+- id: BIGSERIAL PRIMARY KEY
+- approval_type: VARCHAR(50) NOT NULL  # 'quotation', 'contract', 'acceptance', 'payment'
+- object_id: BIGINT NOT NULL  # 承認対象のID
+- approver_id: BIGINT REFERENCES accounts_internaluser(id)
+- approval_level: INTEGER NOT NULL  # 承認レベル（1次、2次、など）
+- status: VARCHAR(50) NOT NULL  # 'pending', 'approved', 'rejected', 'cancelled'
+- comments: TEXT
+- approved_at: TIMESTAMP
+- created_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.14 common_auditlog (監査ログ)
+```
+- id: BIGSERIAL PRIMARY KEY
+- user_id: BIGINT REFERENCES accounts_user(id)
+- action: VARCHAR(100) NOT NULL  # 'create', 'update', 'delete', 'view', 'approve', 'reject'
+- model_name: VARCHAR(100) NOT NULL
+- object_id: BIGINT NOT NULL
+- changes: JSONB  # 変更内容
+- ip_address: INET
+- user_agent: VARCHAR(500)
+- created_at: TIMESTAMP NOT NULL
+```
+
+#### 3.2.15 common_attachment (添付ファイル)
+```
+- id: BIGSERIAL PRIMARY KEY
+- object_type: VARCHAR(50) NOT NULL  # モデル名
+- object_id: BIGINT NOT NULL
+- file_name: VARCHAR(255) NOT NULL
+- file_path: VARCHAR(500) NOT NULL
+- file_size: BIGINT NOT NULL
+- mime_type: VARCHAR(100) NOT NULL
+- uploaded_by_id: BIGINT REFERENCES accounts_user(id)
+- created_at: TIMESTAMP NOT NULL
+```
+
+### 3.3 インデックス設計
+```sql
+-- プロトタイプでは基本的なインデックスのみ実装
+-- パフォーマンスチューニングは本番開発時に実施
+
+-- 必須インデックス
+CREATE INDEX idx_quotation_request_status ON quotations_quotationrequest(status);
+CREATE INDEX idx_quotation_status ON quotations_quotation(status);
+CREATE INDEX idx_contract_status ON contracts_contract(status);
+CREATE INDEX idx_purchase_order_status ON orders_purchaseorder(status);
+
+-- ストレージ関連インデックス
+CREATE INDEX idx_storage_folder_supplier ON storage_folder(supplier_id);
+CREATE INDEX idx_storage_folder_parent ON storage_folder(parent_folder_id);
+CREATE INDEX idx_storage_file_folder ON storage_file(folder_id);
+CREATE INDEX idx_storage_file_supplier ON storage_file(supplier_id);
+CREATE INDEX idx_storage_file_deleted ON storage_file(is_deleted);
+CREATE INDEX idx_storage_access_log_file ON storage_access_log(file_id);
+CREATE INDEX idx_storage_access_log_user ON storage_access_log(user_id);
+CREATE INDEX idx_storage_access_log_accessed_at ON storage_access_log(accessed_at);
+```
+
+---
+
+## 4. 機能仕様
+
+### 4.1 認証・認可
+
+#### 4.1.1 ログイン機能（メールアドレス認証）
+- **エンドポイント**: `/accounts/login/`
+- **認証方式**: メールアドレス + パスワード
+- **機能**:
+  - メールアドレスをユーザー名として使用
+  - Django標準セッション認証
+  - 最終ログイン日時記録
+  - **プロトタイプ簡略化**: アカウントロック機能は実装しない
+
+**実装方法**:
+```python
+# models.py
+class User(AbstractUser):
+    email = models.EmailField(unique=True)
+    username = models.CharField(max_length=150, unique=True, blank=True)
+    
+    USERNAME_FIELD = 'email'  # メールアドレスでログイン
+    REQUIRED_FIELDS = []  # email以外の必須フィールド
+```
+
+#### 4.1.2 サプライヤー新規登録・承認機能
+
+**登録フロー**:
+1. ログイン画面で「取引先登録」ボタンをクリック
+2. 取引先登録画面に遷移
+3. 必要事項を入力して申請
+4. 管理者が承認
+5. 承認後、パスワードがメール通知
+6. メールアドレスとパスワードでログイン
+7. 見積依頼に回答可能
+
+**取引先登録画面**:
+- **URL**: `/suppliers/register/`
+- **入力項目**:
+  - 会社名（必須）
+  - 会社コード（任意、自動生成可）
+  - 郵便番号（任意）
+  - 住所（必須）
+  - 電話番号（必須）
+  - 担当者名（必須）
+  - メールアドレス（必須、重複不可）
+  - 登録番号（任意）
+  - 銀行情報（任意）
+
+**処理フロー**:
+1. 入力バリデーション
+2. ユーザーアカウント作成（is_active=False、パスワード未設定）
+3. サプライヤー情報登録（registration_status='pending'）
+4. 管理者に通知
+5. 「承認待ち」画面を表示
+
+**管理者承認処理**:
+- **承認待ち一覧**: `/admin/suppliers/pending/`
+- **承認処理**:
+  1. registration_status='approved'に変更
+  2. ユーザーアカウント有効化（is_active=True）
+  3. ランダムパスワード生成（12文字）
+  4. パスワード設定
+  5. メール通知（パスワード含む）
+  6. 初期ストレージフォルダ作成
+
+**メール通知内容（プロトタイプではコンソール出力）**:
+```
+件名: 【発注システム】取引先登録が承認されました
+
+○○株式会社 御中
+
+取引先登録申請が承認されました。
+以下の情報でログインしてください。
+
+ログインURL: http://localhost:8000/accounts/login/
+メールアドレス: supplier@example.com
+パスワード: Abc123!@#xyz
+
+※初回ログイン後、パスワードの変更をお願いいたします。
+```
+
+**初回ログイン時**:
+- パスワード変更画面に強制遷移（`/accounts/password/change-first/`）
+- 新しいパスワード設定後、ダッシュボードへ
+
+#### 4.1.3 ログイン画面レイアウト
+
+```html
+┌────────────────────────────────────┐
+│ 発注システム ログイン              │
+├────────────────────────────────────┤
+│ メールアドレス:                    │
+│ [________________________]         │
+│                                    │
+│ パスワード:                        │
+│ [________________________]         │
+│                                    │
+│ [ログイン]                         │
+│                                    │
+│ ───────────────────────────────── │
+│                                    │
+│ 初めてご利用の方                   │
+│ [取引先として登録する]             │
+│                                    │
+└────────────────────────────────────┘
+```
+
+#### 4.1.4 内部ユーザー登録
+- **社内ユーザー**: 管理者が管理画面から登録
+- **メールアドレスとパスワードを設定して登録**
+
+#### 4.1.5 権限管理
+| 役割 | 権限 |
+|------|------|
+| 管理者 | 全機能アクセス可 |
+| 発注担当 | 見積依頼作成、契約作成、発注書発行 |
+| 承認者 | 見積・契約・検収の承認 |
+| 経理担当 | 請求書・支払管理 |
+| サプライヤー | 見積提出、納品登録、請求書発行 |
+
+**プロトタイプ簡略化**: Django標準のグループ機能で実装
+
+### 4.2 サプライヤー管理
+
+#### 4.2.1 承認待ちサプライヤー一覧
+- **URL**: `/admin/suppliers/pending/`
+- **権限**: 管理者のみ
+- **表示内容**:
+  - 会社名
+  - 担当者名
+  - メールアドレス
+  - 電話番号
+  - 登録日時
+  - アクション（承認/却下/詳細）
+
+#### 4.2.2 サプライヤー承認詳細画面
+- **URL**: `/admin/suppliers/{supplier_id}/approve-detail/`
+- **表示内容**: 登録された全情報
+- **アクション**:
+  - 承認ボタン
+  - 却下ボタン（理由入力必須）
+
+#### 4.2.3 承認済みサプライヤー一覧
+- **URL**: `/suppliers/`
+- **権限**: 社内ユーザー
+- **表示内容**:
+  - 会社名、会社コード
+  - 担当者名、連絡先
+  - 承認日、ストレージ使用量
+  - アクション（詳細、編集、無効化）
+
+### 4.3 見積管理
+
+#### 4.3.1 見積依頼作成 (社内ユーザー)
+- **画面**: `/quotations/requests/create/`
+- **入力項目**:
+  - タイトル（必須）
+  - 契約種類（プルダウン）
+  - 説明（テキストエリア）
+  - 予算金額
+  - 回答期限（必須）
+  - 納品場所
+  - 希望納期
+  - 特記事項
+  - 依頼先サプライヤー（複数選択可）
+- **処理**:
+  1. 見積依頼番号自動採番（QR-YYYYMMDD-XXXX）
+  2. データベース保存
+  3. 選択したサプライヤーにメール通知
+  4. ステータス: 'sent'
+
+#### 4.3.2 見積回答登録 (サプライヤー)
+- **画面**: `/quotations/requests/<id>/respond/`
+- **入力項目**:
+  - 見積明細（品目、数量、単位、単価）
+  - 小計・税額・合計（自動計算）
+  - 有効期限
+  - 納期
+  - 支払条件
+  - 備考
+- **処理**:
+  1. 見積番号自動採番（QT-YYYYMMDD-XXXX）
+  2. データベース保存
+  3. 依頼者にメール通知
+  4. ステータス: 'submitted'
+
+#### 4.2.3 見積比較・評価 (社内ユーザー)
+- **画面**: `/quotations/requests/<id>/compare/`
+- **機能**:
+  - 複数見積の一覧表示
+  - 金額・納期で並び替え
+  - 各見積の詳細確認
+  - 評価コメント記入
+
+#### 4.2.4 見積承認 (承認者)
+- **画面**: `/quotations/<id>/approve/`
+- **処理**:
+  1. 承認または却下を選択
+  2. コメント入力（必須）
+  3. 承認記録をworkflows_approvalテーブルに保存
+  4. ステータス更新: 'approved' or 'rejected'
+  5. 関係者にメール通知
+
+### 4.3 契約管理
+
+#### 4.3.1 契約作成 (社内ユーザー)
+- **画面**: `/contracts/create/`
+- **入力項目**:
+  - 契約種類（必須）
+  - 見積選択（承認済み見積から）
+  - 契約タイトル
+  - 契約金額
+  - 契約期間（開始日、終了日）
+  - 契約書PDFアップロード
+- **処理**:
+  1. 契約番号自動採番（CT-YYYYMMDD-XXXX）
+  2. ステータス: 'draft'
+  3. 承認申請へ進む
+
+#### 4.3.2 契約承認ワークフロー
+```
+[作成] → [1次承認] → [2次承認(※)] → [確定]
+                ↓           ↓
+             [差戻し]    [差戻し]
+
+※ 契約金額が100万円以上の場合のみ2次承認必要
+```
+
+- **承認画面**: `/contracts/<id>/approve/`
+- **処理**:
+  1. 金額による承認レベル判定
+  2. 承認者の権限確認
+  3. 承認/却下/差戻し
+  4. 全承認完了でステータス: 'approved'
+
+### 4.4 発注管理
+
+#### 4.4.1 発注書発行 (社内ユーザー)
+- **画面**: `/orders/create/`
+- **入力項目**:
+  - 契約選択（承認済み契約から）
+  - 納品場所（必須）
+  - 納品希望日（必須）
+  - 支払条件
+  - 備考
+- **処理**:
+  1. 発注番号自動採番（PO-YYYYMMDD-XXXX）
+  2. 発注書PDF自動生成
+  3. サプライヤーにメール通知
+  4. ステータス: 'issued'
+
+#### 4.4.2 発注確認 (サプライヤー)
+- **画面**: `/orders/<id>/confirm/`
+- **処理**:
+  - 発注内容確認
+  - 受注確認ボタンクリック
+  - ステータス: 'confirmed'
+
+### 4.5 納品管理
+
+#### 4.5.1 納品登録 (サプライヤー)
+- **画面**: `/deliveries/create/`
+- **入力項目**:
+  - 発注選択
+  - 納品日（必須）
+  - 納品場所
+  - 納品書PDFアップロード
+  - 備考
+- **処理**:
+  1. 納品番号自動採番（DL-YYYYMMDD-XXXX）
+  2. 発注担当者にメール通知
+  3. ステータス: 'delivered'
+
+#### 4.5.2 納品確認 (社内ユーザー)
+- **画面**: `/deliveries/<id>/`
+- **機能**:
+  - 納品情報表示
+  - 納品書PDFダウンロード
+  - 検収手続きへ進む
+
+### 4.6 検収管理
+
+#### 4.6.1 検収実施 (社内ユーザー)
+- **画面**: `/acceptances/create/`
+- **入力項目**:
+  - 納品選択
+  - 検収日（必須）
+  - 検収結果（合格/不合格/条件付き合格）
+  - 不具合内容（不合格時必須）
+  - 是正措置（不合格時必須）
+- **処理**:
+  1. 検収番号自動採番（AC-YYYYMMDD-XXXX）
+  2. ステータス: 'pending'
+  3. 承認申請
+
+#### 4.6.2 検収承認 (承認者)
+- **画面**: `/acceptances/<id>/approve/`
+- **処理**:
+  - 検収結果確認
+  - 承認/却下
+  - ステータス: 'approved' or 'rejected'
+  - サプライヤーにメール通知
+
+### 4.7 支払管理
+
+#### 4.7.1 請求書登録 (サプライヤー)
+- **画面**: `/invoices/create/`
+- **入力項目**:
+  - 検収選択（承認済みのみ）
+  - 請求日（必須）
+  - 支払期限（必須）
+  - 小計・税額・合計
+  - 請求書PDFアップロード
+- **処理**:
+  1. 請求書番号自動採番（INV-YYYYMMDD-XXXX）
+  2. 経理担当者にメール通知
+  3. ステータス: 'submitted'
+
+#### 4.7.2 請求書承認 (経理担当)
+- **画面**: `/invoices/<id>/approve/`
+- **処理**:
+  - 請求内容確認
+  - 金額チェック（発注金額と整合性）
+  - 承認/却下
+  - ステータス: 'approved' or 'rejected'
+
+#### 4.7.3 支払処理 (経理担当)
+- **画面**: `/payments/create/`
+- **入力項目**:
+  - 請求書選択（承認済みのみ）
+  - 支払予定日
+  - 支払方法（銀行振込/小切手）
+  - 備考
+- **処理**:
+  1. 支払番号自動採番（PAY-YYYYMMDD-XXXX）
+  2. ステータス: 'scheduled'
+  3. 支払実行でステータス: 'completed'
+  4. サプライヤーにメール通知
+
+### 4.8 通知機能（プロトタイプ簡易版）
+
+#### 4.8.1 通知方式
+**プロトタイプでは以下の簡易実装**:
+- システム内通知のみ（メール通知は実装しない）
+- Djangoのメッセージフレームワーク使用
+- 通知テーブルでの記録
+
+#### 4.8.2 通知トリガー
+| イベント | 通知先 | 実装方法 |
+|---------|--------|---------|
+| 見積依頼送信 | サプライヤー | システム内通知 |
+| 見積回答提出 | 発注担当 | システム内通知 |
+| 承認依頼 | 承認者 | システム内通知 |
+| 承認完了 | 申請者 | システム内通知 |
+
+#### 4.8.3 通知表示
+- ヘッダーに通知アイコン表示
+- 未読件数バッジ表示
+- 通知一覧画面（簡易版）
+
+### 4.9 ダッシュボード
+
+#### 4.9.1 社内ユーザー用ダッシュボード
+- **画面**: `/dashboard/`
+- **表示内容**:
+  - 承認待ち件数（見積、契約、検収、支払）
+  - 進行中の案件一覧
+  - 今月の発注金額サマリー
+  - 期限が近い案件アラート
+  - 最近の活動履歴
+
+#### 4.9.2 サプライヤー用ダッシュボード
+- **画面**: `/dashboard/`
+- **表示内容**:
+  - 回答待ち見積依頼件数
+  - 進行中の案件一覧
+  - 今月の受注金額サマリー
+  - 納品予定アラート
+  - 支払予定一覧
+
+### 4.10 帳票出力（プロトタイプ簡易版）
+
+#### 4.10.1 PDF生成機能
+**プロトタイプでは実装を簡略化**:
+- Django HTMLをPDF化（WeasyPrint使用）
+- または、印刷用HTMLページの提供
+
+優先度高:
+- 見積依頼書（HTML版）
+- 発注書（HTML版）
+
+優先度低（本番開発時に実装）:
+- 契約書、納品書、検収書、請求書
+
+#### 4.10.2 Excel出力機能
+**プロトタイプでは実装しない**
+- CSV出力で代替可能
+
+### 4.11 サプライヤ専用ストレージ機能
+
+#### 4.11.1 ストレージ概要
+各サプライヤに専用のストレージ領域を提供し、社内担当者とサプライヤ間で安全にファイルをやり取りできる機能。
+
+**主な特徴**:
+- サプライヤごとに独立したストレージ領域
+- フォルダ階層による整理
+- アクセス権限管理（サプライヤは自社データのみアクセス可）
+- ファイルアップロード・ダウンロード
+- ストレージ容量管理（デフォルト: 10GB）
+- アクセスログ記録
+
+#### 4.11.2 ストレージ構造
+```
+サプライヤA（10GB）
+├── ルートフォルダ（/）
+│   ├── 見積書/
+│   │   ├── 2024年/
+│   │   └── 2025年/
+│   ├── 契約書/
+│   ├── 納品書/
+│   ├── 請求書/
+│   └── その他資料/
+```
+
+#### 4.11.3 フォルダ管理機能
+
+**フォルダ一覧表示**:
+- **URL**: `/storage/folders/` または `/storage/folders/{folder_id}/`
+- **権限**: 
+  - サプライヤー: 自社フォルダのみ表示
+  - 社内ユーザー: 全サプライヤーのフォルダ表示可能
+- **表示内容**:
+  - フォルダ名
+  - 作成者
+  - 作成日時
+  - 更新日時
+  - 配下のファイル数
+  - サブフォルダ数
+
+**フォルダ作成**:
+- **URL**: `/storage/folders/create/`
+- **入力項目**:
+  - 親フォルダID（任意）
+  - フォルダ名（必須）
+  - 説明（任意）
+- **バリデーション**:
+  - 同一親フォルダ内で同名フォルダは不可
+  - フォルダ名: 255文字以内
+  - 使用禁止文字チェック（/, \, :, *, ?, ", <, >, |）
+
+**フォルダ削除**:
+- 配下にファイル・サブフォルダがある場合は警告
+- 論理削除または物理削除（設定による）
+
+#### 4.11.4 ファイル管理機能
+
+**ファイル一覧表示**:
+- **URL**: `/storage/files/` または `/storage/folders/{folder_id}/files/`
+- **表示内容**:
+  - ファイル名
+  - ファイルサイズ
+  - アップロード者
+  - アップロード日時
+  - ダウンロード回数
+  - アクション（ダウンロード、削除）
+
+**ファイルアップロード**:
+- **URL**: `/storage/files/upload/`
+- **入力項目**:
+  - フォルダID（必須）
+  - ファイル（必須）
+  - 説明（任意）
+- **制限**:
+  - 最大ファイルサイズ: 100MB
+  - 許可拡張子: .pdf, .xlsx, .xls, .docx, .doc, .pptx, .ppt, .jpg, .jpeg, .png, .zip, .csv
+  - ストレージ容量チェック
+- **処理**:
+  1. ファイルアップロード
+  2. ファイル名をUUIDでリネーム（重複防止）
+  3. 物理パスに保存（`media/storage/{supplier_id}/{folder_path}/`）
+  4. データベースに登録
+  5. サプライヤーの使用容量を更新
+  6. アクセスログ記録
+
+**ファイルダウンロード**:
+- **URL**: `/storage/files/{file_id}/download/`
+- **処理**:
+  1. アクセス権限チェック
+  2. ファイル存在確認
+  3. ダウンロードカウント増加
+  4. アクセスログ記録
+  5. ファイル送信
+
+**ファイル削除**:
+- **URL**: `/storage/files/{file_id}/delete/`
+- **処理**:
+  - 論理削除（is_deleted=True）
+  - 物理ファイルは残す（復元可能）
+  - 使用容量は減算しない
+  - アクセスログ記録
+
+#### 4.11.5 ストレージ容量管理
+
+**容量表示**:
+- ダッシュボードに表示
+- 使用容量 / 割当容量
+- 進捗バー表示
+- 残容量警告（90%超過時）
+
+**容量超過時の対応**:
+- アップロード不可
+- エラーメッセージ表示
+- 管理者に通知（将来実装）
+
+#### 4.11.6 アクセス権限
+
+**サプライヤーユーザー**:
+- 自社のストレージのみアクセス可能
+- フォルダ作成・削除
+- ファイルアップロード・ダウンロード・削除
+
+**社内ユーザー（発注担当）**:
+- 担当サプライヤーのストレージにアクセス可能
+- ファイルのアップロード・ダウンロード
+- フォルダ作成可能
+
+**社内ユーザー（管理者）**:
+- 全サプライヤーのストレージにアクセス可能
+- 容量割当変更
+- 削除ファイルの復元・完全削除
+
+#### 4.11.7 ストレージ画面レイアウト
+
+```
+┌──────────────────────────────────────────┐
+│ ストレージ - サプライヤー名              │
+│                                          │
+│ 使用容量: 2.5GB / 10GB [■■■□□] 25%   │
+│                                          │
+│ パス: / > 見積書 > 2024年               │
+│                                          │
+│ [新規フォルダ作成] [ファイルアップロード]│
+│                                          │
+│ ┌────────────────────────────────────┐ │
+│ │ 名前          種類    サイズ  日時  │ │
+│ ├────────────────────────────────────┤ │
+│ │ 📁 2024年     フォルダ  -    ...   │ │
+│ │ 📁 2025年     フォルダ  -    ...   │ │
+│ │ 📄 見積書.pdf  PDF    1.2MB  ...   │ │
+│ │ 📄 仕様書.xlsx Excel  500KB  ...   │ │
+│ └────────────────────────────────────┘ │
+└──────────────────────────────────────────┘
+```
+
+#### 4.11.8 初期フォルダ構成
+
+サプライヤー登録時に自動作成するフォルダ:
+```
+/ (ルート)
+├── 見積書/
+├── 契約書/
+├── 納品書/
+├── 請求書/
+└── その他資料/
+```
+
+#### 4.11.9 ファイル操作フロー
+
+**アップロードフロー**:
+1. フォルダ選択
+2. ファイル選択
+3. 容量チェック
+4. ファイルアップロード
+5. サムネイル生成（画像の場合）
+6. データベース登録
+7. 完了通知
+
+**ダウンロードフロー**:
+1. ファイル選択
+2. 権限チェック
+3. ダウンロードカウント増加
+4. ログ記録
+5. ファイル送信
+
+#### 4.11.10 セキュリティ対策
+
+- パス走査攻撃対策（../ などの検証）
+- ファイル拡張子チェック
+- MIME typeチェック
+- ウイルススキャン（将来実装）
+- アクセスログ記録
+- ダウンロードURL有効期限（将来実装）
+
+### 4.12 検索・フィルター機能
+
+各一覧画面に実装:
+- キーワード検索（番号、タイトル、サプライヤー名）
+- ステータスフィルター
+- 日付範囲フィルター
+- 金額範囲フィルター
+- 契約種類フィルター
+- ソート機能（日付、金額、ステータス）
+
+---
+
+## 5. 画面設計
+
+### 5.1 共通レイアウト
+
+#### 5.1.1 ヘッダー
+```
+┌────────────────────────────────────────────┐
+│ [ロゴ] B2B発注システム    [通知🔔] [👤ユーザー名▼] │
+├────────────────────────────────────────────┤
+│ ダッシュボード｜見積｜契約｜発注｜納品｜検収｜支払 │
+└────────────────────────────────────────────┘
+```
+
+#### 5.1.2 サイドバー（管理画面）
+```
+├─ ダッシュボード
+├─ 見積管理
+│  ├─ 見積依頼一覧
+│  └─ 見積一覧
+├─ 契約管理
+│  └─ 契約一覧
+├─ 発注管理
+│  └─ 発注一覧
+├─ 納品管理
+│  └─ 納品一覧
+├─ 検収管理
+│  └─ 検収一覧
+├─ 支払管理
+│  ├─ 請求書一覧
+│  └─ 支払一覧
+└─ マスタ管理
+   ├─ ユーザー管理
+   └─ サプライヤー管理
+```
+
+### 5.2 主要画面レイアウト
+
+#### 5.2.1 ログイン画面
+```
+┌──────────────────────┐
+│   B2B発注システム     │
+│                      │
+│  ┌────────────────┐  │
+│  │ メールアドレス  │  │
+│  │ user@example..│  │
+│  └────────────────┘  │
+│  ┌────────────────┐  │
+│  │ パスワード      │  │
+│  │ ••••••••      │  │
+│  └────────────────┘  │
+│                      │
+│  [ ログイン ]        │
+│                      │
+│  パスワードを忘れた方 │
+└──────────────────────┘
+```
+
+#### 5.2.2 ダッシュボード
+```
+┌────────────────────────────────────┐
+│ ダッシュボード                      │
+├────────────────────────────────────┤
+│ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ │
+│ │承認待│ │進行中│ │今月  │ │期限間│ │
+│ │  5件│ │ 12件│ │¥500万│ │  3件│ │
+│ └─────┘ └─────┘ └─────┘ └─────┘ │
+├────────────────────────────────────┤
+│ 承認待ち案件                        │
+│ ┌────────────────────────────┐    │
+│ │見積 QR-20260107-0001  [承認]│    │
+│ │契約 CT-20260106-0005  [承認]│    │
+│ └────────────────────────────┘    │
+├────────────────────────────────────┤
+│ 進行中の案件                        │
+│ [一覧表示]                         │
+└────────────────────────────────────┘
+```
+
+#### 5.2.3 見積依頼一覧
+```
+┌────────────────────────────────────┐
+│ 見積依頼一覧          [+ 新規作成] │
+├────────────────────────────────────┤
+│ [検索]  [ステータス▼]  [期間▼]   │
+├────────────────────────────────────┤
+│ No  │依頼番号│タイトル│ステータス  │
+│  1  │QR-001│システム│回答待ち    │
+│  2  │QR-002│サーバ  │承認済み    │
+│  3  │QR-003│備品    │作成中      │
+├────────────────────────────────────┤
+│ < 1 2 3 ... >                     │
+└────────────────────────────────────┘
+```
+
+#### 5.2.4 見積依頼作成画面
+```
+┌────────────────────────────────────┐
+│ 見積依頼作成                        │
+├────────────────────────────────────┤
+│ タイトル: [          ]            │
+│ 契約種類: [選択▼]                 │
+│ 説明:                              │
+│ ┌────────────────────────────┐    │
+│ │                            │    │
+│ └────────────────────────────┘    │
+│ 予算金額: [          ] 円         │
+│ 回答期限: [日付選択]              │
+│ 納品場所: [          ]            │
+│ 希望納期: [日付選択]              │
+│                                    │
+│ 依頼先サプライヤー:                │
+│ □ サプライヤーA                    │
+│ □ サプライヤーB                    │
+│ □ サプライヤーC                    │
+│                                    │
+│ [キャンセル]  [下書き保存]  [送信]│
+└────────────────────────────────────┘
+```
+
+---
+
+## 6. API設計（プロトタイプでは実装しない）
+
+**プロトタイプではWeb画面のみ実装**
+- RESTful APIは本番開発時に実装
+- 必要に応じてAjaxでの部分更新のみ実装
+
+---
+
+## 7. セキュリティ要件（プロトタイプ）
+
+### 7.1 認証・認可
+- Django標準認証システム使用
+- セッションベース認証
+- CSRF保護有効化
+- パスワードハッシュ化（Django標準）
+
+### 7.2 通信セキュリティ
+- **プロトタイプ**: HTTP（localhost）
+- 本番開発時にHTTPS対応
+
+### 7.3 データ保護
+- SQLインジェクション対策（Django ORM使用）
+- XSS対策（テンプレート自動エスケープ）
+- ファイルアップロード基本検証（拡張子、サイズ）
+
+### 7.4 監査ログ
+- **簡易実装**: 重要操作のみログ記録
+- ユーザーID、操作内容、日時記録
+- 詳細な監査ログは本番開発時に実装
+
+### 7.5 アクセス制御
+- Djangoデコレータ（@login_required）
+- グループベース権限チェック
+- **プロトタイプ簡略化**: オブジェクトレベル権限は基本実装のみ
+
+---
+
+## 8. パフォーマンス要件（プロトタイプ）
+
+### 8.1 レスポンスタイム
+**プロトタイプ目標**:
+- 画面表示: 5秒以内（ローカル環境）
+- 検索: 10秒以内
+- ファイルアップロード: 10MB/1分以内
+
+**最適化は本番開発時に実施**
+
+### 8.2 同時接続
+- プロトタイプ: 単一ユーザーでの動作確認
+- 本番開発時に負荷テスト実施
+
+### 8.3 データ量
+- テストデータ: 各テーブル100件程度
+- 添付ファイル: 合計1GB程度
+
+### 8.4 最適化施策
+**プロトタイプでは最小限の実装**:
+- 基本的なクエリ最適化（select_related）
+- ページネーション実装（Django標準）
+- **実装しない**: キャッシュ、CDN、画像最適化
+
+---
+
+## 9. 開発・運用要件（プロトタイプ）
+
+### 9.1 バージョン管理
+- Git管理（GitHub/GitLab）
+- ブランチ戦略: シンプルなmain/developブランチ
+- .gitignoreでdb.sqlite3, .env, media/を除外
+
+### 9.2 開発環境セットアップ
+```bash
+# リポジトリクローン
+git clone <repository_url>
+cd procurement_prototype
+
+# 仮想環境作成
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+
+# パッケージインストール
+pip install -r requirements.txt
+
+# 環境変数設定
+cp .env.example .env
+# .envを編集してSECRET_KEYとデータベース設定を記入
+
+# PostgreSQLデータベース準備（既に設定済み）
+# DB名: postgres
+# スキーマ名: webhaccyu
+# ユーザー: postgres
+# パスワード: pass
+
+# スキーマ作成（PostgreSQLにログイン後）
+psql -U postgres -d postgres
+CREATE SCHEMA IF NOT EXISTS webhaccyu;
+\q
+
+# データベースマイグレーション
+python manage.py makemigrations
+python manage.py migrate
+
+# 管理ユーザー作成（メールアドレスでログイン）
+python manage.py createsuperuser
+# Email: admin@example.com
+# Password: (入力)
+
+# 開発サーバー起動
+python manage.py runserver
+# http://localhost:8000 でアクセス
+```
+
+### 9.3 テストデータ投入
+```bash
+# カスタム管理コマンドでテストデータ作成
+python manage.py create_test_data
+```
+
+### 9.4 バックアップ
+**プロトタイプでは手動バックアップ**:
+```bash
+# PostgreSQLデータベースバックアップ（スキーマ指定）
+pg_dump -U postgres -d postgres -n webhaccyu > backups/db_webhaccyu_$(date +%Y%m%d).sql
+
+# Windows環境の場合:
+# pg_dump -U postgres -d postgres -n webhaccyu > backups/db_webhaccyu_%date:~0,4%%date:~5,2%%date:~8,2%.sql
+
+# メディアファイルバックアップ
+zip -r backups/media_$(date +%Y%m%d).zip media/
+# Windows: Compress-Archive -Path media -DestinationPath backups/media_$(Get-Date -Format "yyyyMMdd").zip
+```
+
+### 9.5 ログ管理
+- Djangoのログ設定（settings.py）
+- コンソール出力 + ファイル出力
+- ログレベル: DEBUG（開発時）
+
+**本番環境の監視・デプロイ・CI/CDは実装しない**
+
+---
+
+## 10. テスト要件（プロトタイプ）
+
+### 10.1 単体テスト
+**プロトタイプでは重要機能のみ**:
+- Django TestCase使用
+- 目標カバレッジ: 50%以上
+- 重点: モデルのバリデーション、主要ビューの動作確認
+
+### 10.2 手動テスト
+**プロトタイプの主要テスト手法**:
+- 基本フローの手動テスト
+- テストシナリオに基づく動作確認
+- UI/UXの検証
+
+### 10.3 テストデータ
+- Fixtureまたはカスタム管理コマンドで作成
+- 各ワークフローを確認できる程度のデータ
+
+**実装しない**:
+- E2Eテスト（Selenium等）
+- パフォーマンステスト
+- セキュリティテスト
+
+---
+
+## 11. 開発環境
+
+### 11.1 開発ツール
+- **エディタ**: VS Code / PyCharm
+- **バージョン管理**: Git
+- **仮想環境**: venv
+- **パッケージ管理**: pip
+- **データベース管理**: DB Browser for SQLite / pgAdmin
+
+### 11.2 必要パッケージ（requirements.txt）
+```
+# コアフレームワーク
+Django==5.0.1
+python-decouple==3.8
+
+# データベース
+psycopg2-binary==2.9.9
+
+# フォーム・UI
+django-crispy-forms==2.1
+crispy-bootstrap5==2.0.0
+
+# ファイル処理
+Pillow==10.2.0
+
+# ストレージ・ファイル管理
+python-magic-bin==0.4.14  # Windowsの場合
+
+# PDF生成（簡易版）
+weasyprint==60.2  # 必要に応じて
+
+# 開発・デバッグ
+django-debug-toolbar==4.2.0
+django-extensions==3.2.3
+
+# テスト
+coverage==7.4.0
+```
+
+### 11.3 環境変数（.env）
+```
+# 必須設定
+SECRET_KEY=your-secret-key-here
+DEBUG=True
+
+# データベース（PostgreSQL）
+DATABASE_NAME=postgres
+DATABASE_USER=postgres
+DATABASE_PASSWORD=pass
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_SCHEMA=webhaccyu
+
+# メール（プロトタイプでは実装しない）
+# EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+
+# ファイルアップロード
+MAX_UPLOAD_SIZE=10485760  # 10MB
+ALLOWED_EXTENSIONS=.pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.jpg,.jpeg,.png,.zip,.csv
+
+# ストレージ設定
+STORAGE_ROOT=media/storage/
+DEFAULT_STORAGE_QUOTA=10737418240  # 10GB
+```
+
+### 11.4 settings.py でのデータベース設定例
+```python
+import os
+from decouple import config
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': config('DATABASE_NAME', default='postgres'),
+        'USER': config('DATABASE_USER', default='postgres'),
+        'PASSWORD': config('DATABASE_PASSWORD', default='pass'),
+        'HOST': config('DATABASE_HOST', default='localhost'),
+        'PORT': config('DATABASE_PORT', default='5432'),
+        'OPTIONS': {
+            'options': f"-c search_path={config('DATABASE_SCHEMA', default='webhaccyu')},public"
+        }
+    }
+}
+
+# カスタムユーザーモデル設定
+AUTH_USER_MODEL = 'accounts.User'
+
+# メディアファイル設定
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# ファイルアップロード設定
+MAX_UPLOAD_SIZE = config('MAX_UPLOAD_SIZE', default=104857600, cast=int)  # 100MB
+ALLOWED_EXTENSIONS = ['.pdf', '.xlsx', '.xls', '.docx', '.doc', '.pptx', '.ppt', 
+                      '.jpg', '.jpeg', '.png', '.zip', '.csv']
+
+# ストレージ設定
+STORAGE_ROOT = os.path.join(MEDIA_ROOT, 'storage')
+DEFAULT_STORAGE_QUOTA = config('DEFAULT_STORAGE_QUOTA', default=10737418240, cast=int)  # 10GB
+```
+
+**重要**: PostgreSQLのスキーマを使用するため、`OPTIONS` で `search_path` を設定します。これにより、全てのテーブルが `webhaccyu` スキーマ内に作成されます。
+
+### 11.4 推奨開発環境
+- **OS**: Windows 10/11, macOS, Linux
+- **Python**: 3.11以上
+- **PostgreSQL**: 15以上（ローカルインストール済み）
+  - DB名: `postgres`
+  - スキーマ: `webhaccyu`
+  - ユーザー: `postgres`
+  - パスワード: `pass`
+- **メモリ**: 8GB以上
+- **ディスク**: 10GB以上の空き容量
+
+### 11.5 PostgreSQLインストール（Windows）
+```powershell
+# PostgreSQLインストーラーをダウンロード
+# https://www.postgresql.org/download/windows/
+
+# または、Chocolateyを使用
+choco install postgresql
+
+# pgAdmin4も一緒にインストールされます
+```
+
+### 11.6 PostgreSQLスキーマ確認
+```sql
+-- psqlでログイン
+psql -U postgres -d postgres
+
+-- スキーマ確認
+\dn
+
+-- webhaccyuスキーマが存在しない場合は作成
+CREATE SCHEMA IF NOT EXISTS webhaccyu;
+
+-- スキーマに権限付与
+GRANT ALL ON SCHEMA webhaccyu TO postgres;
+
+-- スキーマ内のテーブル確認
+\dt webhaccyu.*
+
+-- 終了
+\q
+```
+
+### 11.7 ログイン画面の実装例
+```html
+<!-- templates/accounts/login.html -->
+<form method="post">
+  {% csrf_token %}
+  <div class="form-group">
+    <label>メールアドレス</label>
+    <input type="email" name="username" class="form-control" required>
+  </div>
+  <div class="form-group">
+    <label>パスワード</label>
+    <input type="password" name="password" class="form-control" required>
+  </div>
+  <button type="submit" class="btn btn-primary">ログイン</button>
+</form>
+```
+
+**注意**: `name="username"` となっていますが、実際にはメールアドレスを入力します。Djangoの認証システムがusernameフィールドを使用するためです。
+
+---
+
+## 12. プロトタイプ開発の優先順位
+
+### 12.1 フェーズ1: 基盤構築（1-2週間）
+**最優先**:
+- [x] Djangoプロジェクト作成
+- [x] 基本設定（settings.py）
+- [x] ユーザーモデル（User, InternalUser, Supplier）
+- [x] 認証機能（ログイン/ログアウト）
+- [x] 管理画面設定
+- [x] ベーステンプレート作成
+
+### 12.2 フェーズ2: コア機能開発（2-3週間）
+**高優先**:
+- [ ] 見積依頼機能（作成、一覧、詳細）
+- [ ] 見積回答機能（サプライヤー側）
+- [ ] 簡易承認機能
+- [ ] 契約作成機能
+- [ ] 発注書発行機能
+- [ ] ストレージ機能（フォルダ・ファイル管理）
+
+### 12.3 フェーズ3: 拡張機能（2週間）
+**中優先**:
+- [ ] 納品登録機能
+- [ ] 検収機能
+- [ ] 請求書登録機能
+- [ ] 支払処理機能
+- [ ] ダッシュボード
+- [ ] ストレージ容量管理・アクセスログ
+
+### 12.4 フェーズ4: 調整・検証（1週間）
+**低優先**:
+- [ ] UI/UX改善
+- [ ] バリデーション強化
+- [ ] テストデータ整備
+- [ ] ドキュメント整備
+- [ ] デモ準備
+- [ ] ストレージ機能の最適化
+
+### 12.5 実装しない機能（本番開発時に実装）
+- メール通知機能
+- 高度な承認ワークフロー（多段階承認）
+- PDF帳票生成
+- Excel出力
+- RESTful API
+- 詳細な監査ログ
+- パフォーマンス最適化
+- セキュリティ強化
+- バックアップ自動化
+- デプロイメント自動化
+
+---
+
+## 13. 付録
+
+### 13.1 ステータス定義
+
+#### 見積依頼
+- `draft`: 下書き
+- `sent`: 送信済み
+- `received`: 回答受領
+- `approved`: 承認済み
+- `rejected`: 却下
+- `cancelled`: キャンセル
+
+#### 契約
+- `draft`: 下書き
+- `pending_approval`: 承認待ち
+- `approved`: 承認済み
+- `active`: 有効
+- `completed`: 完了
+- `terminated`: 解約
+
+#### 発注
+- `draft`: 下書き
+- `issued`: 発行済み
+- `confirmed`: 確認済み
+- `in_delivery`: 納品中
+- `completed`: 完了
+- `cancelled`: キャンセル
+
+#### 検収
+- `pending`: 検収待ち
+- `inspecting`: 検収中
+- `approved`: 承認済み
+- `rejected`: 却下
+
+#### 支払
+- `scheduled`: 支払予定
+- `processing`: 処理中
+- `completed`: 完了
+- `failed`: 失敗
+
+### 13.2 契約種類詳細
+
+| 契約種類 | コード | 説明 |
+|---------|--------|------|
+| 工事契約 | CONSTRUCTION | 建設・工事関連 |
+| ソフト一括契約 | SOFTWARE_BULK | ソフトウェア一括購入 |
+| ソフト請負契約 | SOFTWARE_CONTRACT | ソフトウェア開発請負 |
+| 作業請負 | WORK_CONTRACT | 作業請負契約 |
+| 派遣 | DISPATCH | 人材派遣契約 |
+| 備品購入 | SUPPLIES | 備品購入 |
+| 機器購入 | EQUIPMENT | 機器購入 |
+
+### 13.3 通知テンプレート
+
+#### 見積依頼通知（サプライヤー宛）
+```
+件名: 【見積依頼】{タイトル}
+
+{サプライヤー名} 様
+
+お世話になっております。
+下記の通り、見積をご依頼させていただきます。
+
+■見積依頼番号: {依頼番号}
+■件名: {タイトル}
+■回答期限: {期限}
+■詳細: {URL}
+
+ご確認の上、期限までにご回答をお願いいたします。
+```
+
+---
+
+**作成日**: 2026-01-07
+**バージョン**: 2.0（プロトタイプ版）
+**対象環境**: ローカル開発環境
+**次のステップ**: Django環境構築、データベース設計の実装

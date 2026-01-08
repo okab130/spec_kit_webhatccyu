@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}取引先登録 - WEB発注システム{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="bi bi-building"></i> 取引先登録申請</h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    取引先として登録申請を行います。管理者の承認後、ログインパスワードをメールでお知らせします。
+                </p>
+                
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    
+                    <h5 class="mt-4 mb-3 border-bottom pb-2">基本情報</h5>
+                    {% bootstrap_field form.email %}
+                    {% bootstrap_field form.company_name %}
+                    
+                    <h5 class="mt-4 mb-3 border-bottom pb-2">連絡先情報</h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            {% bootstrap_field form.postal_code %}
+                        </div>
+                        <div class="col-md-6">
+                            {% bootstrap_field form.phone %}
+                        </div>
+                    </div>
+                    {% bootstrap_field form.address %}
+                    
+                    <h5 class="mt-4 mb-3 border-bottom pb-2">担当者情報</h5>
+                    {% bootstrap_field form.representative_name %}
+                    <div class="row">
+                        <div class="col-md-6">
+                            {% bootstrap_field form.department %}
+                        </div>
+                        <div class="col-md-6">
+                            {% bootstrap_field form.position %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-send"></i> 登録申請を送信
+                        </button>
+                        <a href="/" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="alert alert-info mt-4">
+            <h6><i class="bi bi-info-circle"></i> 登録の流れ</h6>
+            <ol class="mb-0">
+                <li>この申請フォームで取引先情報を送信</li>
+                <li>管理者が申請内容を確認・承認</li>
+                <li>承認後、ログインパスワードがメールで通知されます</li>
+                <li>メールアドレスとパスワードでログイン可能になります</li>
+            </ol>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}支払予定一覧{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>支払予定一覧</h2>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- 検索・フィルター -->
+    {% include 'components/search_filters.html' with show_search=True show_date_range=True %}
+
+    <div class="card mt-4">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>請求書番号</th>
+                            <th>サプライヤー</th>
+                            <th>請求日</th>
+                            <th>支払期限</th>
+                            <th>合計金額</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for invoice in page_obj %}
+                        <tr>
+                            <td>{{ invoice.invoice_number }}</td>
+                            <td>{{ invoice.supplier.company_name }}</td>
+                            <td>{{ invoice.invoice_date }}</td>
+                            <td>{{ invoice.payment_due_date }}</td>
+                            <td class="text-end">¥{{ invoice.total|floatformat:0 }}</td>
+                            <td>
+                                <a href="{% url 'payments:invoice_detail' invoice.pk %}" class="btn btn-sm btn-outline-primary">詳細</a>
+                                <a href="{% url 'payments:payment_create' invoice.pk %}" class="btn btn-sm btn-success">支払処理</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted">支払予定の請求書がありません</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ページネーション -->
+    {% include 'components/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

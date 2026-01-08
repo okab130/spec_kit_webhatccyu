@@ -1,0 +1,10 @@
+{% comment %}
+Field Help Text Component
+フィールドのヘルプテキストを表示
+{% endcomment %}
+
+{% if help_text %}
+<div class="form-text">
+    <i class="bi bi-info-circle me-1"></i>{{ help_text|safe }}
+</div>
+{% endif %}

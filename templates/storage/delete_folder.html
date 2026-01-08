@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}フォルダ削除確認 - {{ folder.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow border-danger">
+            <div class="card-header bg-danger text-white">
+                <h4 class="mb-0"><i class="bi bi-exclamation-triangle"></i> フォルダ削除確認</h4>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <h5><i class="bi bi-exclamation-triangle-fill"></i> 警告</h5>
+                    <p class="mb-0">
+                        フォルダ「<strong>{{ folder.name }}</strong>」を削除しようとしています。<br>
+                        このフォルダ内のすべてのサブフォルダとファイルも削除されます。<br>
+                        <strong>この操作は取り消せません。</strong>
+                    </p>
+                </div>
+                
+                <div class="card bg-light mb-3">
+                    <div class="card-body">
+                        <h6>削除対象:</h6>
+                        <ul>
+                            <li>フォルダ名: <strong>{{ folder.name }}</strong></li>
+                            <li>フルパス: {{ folder.get_full_path }}</li>
+                            <li>作成日: {{ folder.created_at|date:"Y/m/d H:i" }}</li>
+                            {% if folder.subfolders.exists %}
+                                <li class="text-danger">サブフォルダ: {{ folder.subfolders.count }}個</li>
+                            {% endif %}
+                            {% if folder.files.exists %}
+                                <li class="text-danger">ファイル: {{ folder.files.count }}個</li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <i class="bi bi-trash"></i> 削除を実行
+                        </button>
+                        {% if folder.parent %}
+                            <a href="{% url 'storage:folder_detail' folder.parent.id %}" class="btn btn-secondary">キャンセル</a>
+                        {% else %}
+                            <a href="{% url 'storage:home' %}" class="btn btn-secondary">キャンセル</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

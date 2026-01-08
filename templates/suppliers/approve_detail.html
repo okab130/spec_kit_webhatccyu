@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load breadcrumb_tags %}
+
+{% block title %}サプライヤー承認詳細 - WEB発注システム{% endblock %}
+
+{% block content %}
+<!-- パンくずリスト -->
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard' %}"><i class="bi bi-house"></i> ホーム</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'suppliers:pending_list' %}">承認待ちサプライヤー</a></li>
+        <li class="breadcrumb-item active" aria-current="page">詳細</li>
+    </ol>
+</nav>
+
+<!-- ページヘッダー -->
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1><i class="bi bi-building"></i> {{ supplier.company_name }}</h1>
+            <p class="text-muted mb-0">サプライヤー情報の確認と承認・却下</p>
+        </div>
+        <div>
+            <a href="{% url 'suppliers:pending_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> 一覧に戻る
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- サプライヤー情報 -->
+<div class="card mb-3">
+    <div class="card-header">
+        <i class="bi bi-info-circle"></i> 基本情報
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">会社名</label>
+                <p class="fw-bold">{{ supplier.company_name }}</p>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">会社コード</label>
+                <p class="fw-bold">{{ supplier.company_code }}</p>
+            </div>
+            <div class="col-md-12 mb-3">
+                <label class="form-label text-muted">住所</label>
+                <p class="fw-bold">〒{{ supplier.postal_code }}<br>{{ supplier.address }}</p>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">電話番号</label>
+                <p class="fw-bold">{{ supplier.phone }}</p>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">担当者名</label>
+                <p class="fw-bold">{{ supplier.contact_person }}</p>
+            </div>
+            <div class="col-md-12 mb-3">
+                <label class="form-label text-muted">メールアドレス</label>
+                <p class="fw-bold">{{ supplier.user.email }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 銀行情報 -->
+<div class="card mb-3">
+    <div class="card-header">
+        <i class="bi bi-bank"></i> 銀行情報
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label text-muted">銀行名</label>
+                <p class="fw-bold">{{ supplier.bank_name|default:"未設定" }}</p>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label text-muted">支店名</label>
+                <p class="fw-bold">{{ supplier.bank_branch|default:"未設定" }}</p>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label text-muted">口座種別</label>
+                <p class="fw-bold">{{ supplier.get_bank_account_type_display|default:"未設定" }}</p>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">口座番号</label>
+                <p class="fw-bold">{{ supplier.bank_account_number|default:"未設定" }}</p>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">税務番号</label>
+                <p class="fw-bold">{{ supplier.tax_id|default:"未設定" }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 承認・却下フォーム -->
+<div class="card">
+    <div class="card-header bg-warning text-dark">
+        <i class="bi bi-exclamation-triangle"></i> 承認・却下
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <form method="post" action="{% url 'suppliers:approve' supplier.id %}" data-loading>
+                    {% csrf_token %}
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-lg" data-confirm-approve="このサプライヤーを承認し、パスワードをメールで送信しますか？">
+                            <i class="bi bi-check-circle"></i> 承認する
+                        </button>
+                    </div>
+                    <small class="text-muted d-block mt-2">
+                        <i class="bi bi-info-circle"></i> 承認すると、自動生成されたパスワードがメールで送信されます。
+                    </small>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="post" action="{% url 'suppliers:reject' supplier.id %}" data-loading>
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="rejection_reason" class="form-label">却下理由</label>
+                        <textarea class="form-control" id="rejection_reason" name="rejection_reason" rows="2" required></textarea>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-danger btn-lg" data-confirm-reject="このサプライヤーの登録を却下しますか？">
+                            <i class="bi bi-x-circle"></i> 却下する
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

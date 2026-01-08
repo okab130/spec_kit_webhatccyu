@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}見積比較{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2><i class="fas fa-balance-scale"></i> 見積比較</h2>
+        </div>
+    </div>
+
+    <!-- 見積依頼情報 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <strong>見積依頼番号:</strong> {{ quotation_request.request_number }}
+                </div>
+                <div class="col-md-6">
+                    <strong>件名:</strong> {{ quotation_request.title }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if quotations %}
+    <!-- 比較表 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 150px;">項目</th>
+                            {% for quotation in quotations %}
+                            <th class="text-center">{{ quotation.supplier.company_name }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th>見積番号</th>
+                            {% for quotation in quotations %}
+                            <td class="text-center">
+                                <a href="{% url 'quotations:quotation_detail' quotation.pk %}">
+                                    {{ quotation.quotation_number }}
+                                </a>
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>合計金額</th>
+                            {% for quotation in quotations %}
+                            <td class="text-end">
+                                <strong class="text-primary">¥{{ quotation.total|floatformat:0 }}</strong>
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>納期</th>
+                            {% for quotation in quotations %}
+                            <td class="text-center">
+                                {% if quotation.delivery_date %}
+                                {{ quotation.delivery_date|date:"Y/m/d" }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>見積有効期限</th>
+                            {% for quotation in quotations %}
+                            <td class="text-center">{{ quotation.valid_until|date:"Y/m/d" }}</td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>支払条件</th>
+                            {% for quotation in quotations %}
+                            <td>{{ quotation.payment_terms|default:"-" }}</td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>備考</th>
+                            {% for quotation in quotations %}
+                            <td>{{ quotation.notes|default:"-"|truncatewords:20 }}</td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <th>操作</th>
+                            {% for quotation in quotations %}
+                            <td class="text-center">
+                                <a href="{% url 'quotations:quotation_detail' quotation.pk %}" class="btn btn-sm btn-info mb-1">
+                                    <i class="fas fa-eye"></i> 詳細
+                                </a>
+                                <br>
+                                <a href="{% url 'quotations:quotation_select' quotation.pk %}" class="btn btn-sm btn-success">
+                                    <i class="fas fa-check"></i> 選定
+                                </a>
+                            </td>
+                            {% endfor %}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 明細比較 -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">明細比較</h5>
+        </div>
+        <div class="card-body">
+            {% for quotation in quotations %}
+            <h6 class="mt-3">{{ quotation.supplier.company_name }}</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>品名</th>
+                            <th style="width: 80px;">数量</th>
+                            <th style="width: 60px;">単位</th>
+                            <th style="width: 100px;">単価</th>
+                            <th style="width: 100px;">金額</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in quotation.items.all %}
+                        <tr>
+                            <td>{{ item.item_name }}</td>
+                            <td class="text-end">{{ item.quantity|floatformat:"-2" }}</td>
+                            <td>{{ item.unit }}</td>
+                            <td class="text-end">¥{{ item.unit_price|floatformat:0 }}</td>
+                            <td class="text-end">¥{{ item.amount|floatformat:0 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-primary">
+                            <th colspan="4" class="text-end">合計</th>
+                            <th class="text-end">¥{{ quotation.total|floatformat:0 }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-triangle"></i> 提出済みの見積がありません。
+    </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-between">
+        <a href="{% url 'quotations:request_detail' quotation_request.pk %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> 見積依頼に戻る
+        </a>
+    </div>
+</div>
+{% endblock %}

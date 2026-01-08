@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}トップページ - WEB発注システム{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">WEB発注システム</h1>
+            <p class="lead">見積依頼から支払までの発注業務を一元管理</p>
+            <hr class="my-4">
+            <p>B2B発注プロセスを効率化し、サプライヤーとのやり取りをスムーズにします。</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    {% if user.is_authenticated %}
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-person-circle"></i> ユーザー情報</h5>
+                    <p class="card-text">
+                        <strong>メールアドレス:</strong> {{ user.email }}<br>
+                        <strong>ユーザー種別:</strong> {{ user.get_user_type_display }}<br>
+                        <strong>ステータス:</strong> 
+                        {% if user.is_active %}
+                            <span class="badge bg-success">アクティブ</span>
+                        {% else %}
+                            <span class="badge bg-warning">承認待ち</span>
+                        {% endif %}
+                    </p>
+                    <a href="{% url 'admin:index' %}" class="btn btn-primary">管理画面へ</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-building"></i> サプライヤーの方</h5>
+                    <p class="card-text">
+                        新規取引先として登録を希望される方は、こちらから登録申請を行ってください。
+                        管理者の承認後、ログイン情報をお送りします。
+                    </p>
+                    <a href="{% url 'suppliers:register' %}" class="btn btn-success">取引先登録申請</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 mb-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-person-badge"></i> 社内ユーザーの方</h5>
+                    <p class="card-text">
+                        既にアカウントをお持ちの社内ユーザーの方は、管理画面からログインしてください。
+                    </p>
+                    <a href="{% url 'admin:index' %}" class="btn btn-primary">ログイン</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <h3>システムの主な機能</h3>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-file-earmark-text"></i> 見積管理</h5>
+                <p class="card-text">見積依頼から見積書の受領まで、オンラインで完結</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-file-earmark-check"></i> 契約管理</h5>
+                <p class="card-text">工事契約、ソフトウェア契約など、多様な契約形態に対応</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-folder"></i> ストレージ</h5>
+                <p class="card-text">サプライヤー専用のファイル共有スペース</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

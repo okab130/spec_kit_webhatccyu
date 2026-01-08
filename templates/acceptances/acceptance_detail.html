@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}検収詳細{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-check-circle"></i> 検収詳細</h2>
+        <div>
+            <a href="{% url 'acceptances:acceptance_list' %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> 一覧に戻る
+            </a>
+            {% if acceptance.status == 'pending' %}
+            <a href="{% url 'acceptances:acceptance_update' acceptance.pk %}" class="btn btn-warning">
+                <i class="bi bi-pencil"></i> 編集
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5>基本情報</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <th width="40%">検収番号</th>
+                            <td>{{ acceptance.acceptance_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>納品番号</th>
+                            <td>
+                                <a href="{% url 'deliveries:delivery_detail' acceptance.delivery.pk %}">
+                                    {{ acceptance.delivery.delivery_number }}
+                                </a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>発注書</th>
+                            <td>
+                                <a href="{% url 'orders:order_detail' acceptance.delivery.purchase_order.pk %}">
+                                    {{ acceptance.delivery.purchase_order.order_number }}
+                                </a>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>サプライヤー</th>
+                            <td>{{ acceptance.delivery.purchase_order.supplier.company_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>検収日</th>
+                            <td>{{ acceptance.acceptance_date|date:"Y-m-d" }}</td>
+                        </tr>
+                        <tr>
+                            <th>検収者</th>
+                            <td>{{ acceptance.inspector.email }}</td>
+                        </tr>
+                        <tr>
+                            <th>ステータス</th>
+                            <td>
+                                {% if acceptance.status == 'pending' %}
+                                    <span class="badge bg-warning">検収中</span>
+                                {% elif acceptance.status == 'accepted' %}
+                                    <span class="badge bg-success">検収合格</span>
+                                {% elif acceptance.status == 'rejected' %}
+                                    <span class="badge bg-danger">検収不合格</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5>検収結果</h5>
+                </div>
+                <div class="card-body">
+                    <p>{{ acceptance.result|default:"未入力"|linebreaksbr }}</p>
+                </div>
+            </div>
+
+            {% if acceptance.status == 'rejected' %}
+            <div class="card mb-3 border-danger">
+                <div class="card-header bg-danger text-white">
+                    <h5>不具合内容</h5>
+                </div>
+                <div class="card-body">
+                    <p>{{ acceptance.defect_description|default:"未入力"|linebreaksbr }}</p>
+                </div>
+            </div>
+
+            <div class="card mb-3 border-warning">
+                <div class="card-header bg-warning">
+                    <h5>是正措置</h5>
+                </div>
+                <div class="card-body">
+                    <p>{{ acceptance.action_required|default:"未入力"|linebreaksbr }}</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h5>備考</h5>
+                </div>
+                <div class="card-body">
+                    <p>{{ acceptance.notes|default:"なし"|linebreaksbr }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h5>納品明細</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>品目名</th>
+                            <th class="text-end">数量</th>
+                            <th>単位</th>
+                            <th class="text-end">単価</th>
+                            <th class="text-end">金額</th>
+                            <th>備考</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in acceptance.delivery.items.all %}
+                        <tr>
+                            <td>{{ item.item_name }}</td>
+                            <td class="text-end">{{ item.quantity }}</td>
+                            <td>{{ item.unit }}</td>
+                            <td class="text-end">¥{{ item.unit_price|floatformat:0 }}</td>
+                            <td class="text-end">¥{{ item.amount|floatformat:0 }}</td>
+                            <td>{{ item.notes|default:"-" }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="table-secondary">
+                            <td colspan="4" class="text-end"><strong>合計</strong></td>
+                            <td class="text-end"><strong>¥{{ acceptance.delivery.get_total_amount|floatformat:0 }}</strong></td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h5>履歴</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-sm">
+                <tr>
+                    <th width="30%">作成日時</th>
+                    <td>{{ acceptance.created_at|date:"Y-m-d H:i:s" }}</td>
+                </tr>
+                <tr>
+                    <th>更新日時</th>
+                    <td>{{ acceptance.updated_at|date:"Y-m-d H:i:s" }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}フォルダ作成 - ストレージ{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="bi bi-folder-plus"></i> 
+                    {% if parent_folder %}
+                        サブフォルダ作成 ({{ parent_folder.name }})
+                    {% else %}
+                        新規フォルダ作成
+                    {% endif %}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% bootstrap_field form.name %}
+                    {% bootstrap_field form.description %}
+                    
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-check-circle"></i> フォルダを作成
+                        </button>
+                        {% if parent_folder %}
+                            <a href="{% url 'storage:folder_detail' parent_folder.id %}" class="btn btn-secondary">キャンセル</a>
+                        {% else %}
+                            <a href="{% url 'storage:home' %}" class="btn btn-secondary">キャンセル</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}請求書詳細{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>請求書詳細</h2>
+        <a href="{% url 'payments:invoice_list' %}" class="btn btn-secondary">一覧に戻る</a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">請求書番号: {{ invoice.invoice_number }}</h5>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <h6>請求情報</h6>
+                    <table class="table table-sm">
+                        <tr>
+                            <th width="150">サプライヤー:</th>
+                            <td>{{ invoice.supplier.company_name }}</td>
+                        </tr>
+                        <tr>
+                            <th>検収番号:</th>
+                            <td>{{ invoice.acceptance.acceptance_number }}</td>
+                        </tr>
+                        <tr>
+                            <th>請求日:</th>
+                            <td>{{ invoice.invoice_date }}</td>
+                        </tr>
+                        <tr>
+                            <th>支払期限:</th>
+                            <td>{{ invoice.payment_due_date }}</td>
+                        </tr>
+                        <tr>
+                            <th>ステータス:</th>
+                            <td>
+                                {% if invoice.status == 'draft' %}
+                                    <span class="badge bg-secondary">下書き</span>
+                                {% elif invoice.status == 'submitted' %}
+                                    <span class="badge bg-warning">提出済み</span>
+                                {% elif invoice.status == 'approved' %}
+                                    <span class="badge bg-info">承認済み</span>
+                                {% elif invoice.status == 'paid' %}
+                                    <span class="badge bg-success">支払済み</span>
+                                {% elif invoice.status == 'rejected' %}
+                                    <span class="badge bg-danger">差戻し</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h6>作成情報</h6>
+                    <table class="table table-sm">
+                        <tr>
+                            <th width="150">提出者:</th>
+                            <td>{{ invoice.submitted_by.email|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>提出日時:</th>
+                            <td>{{ invoice.submitted_at|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>作成日時:</th>
+                            <td>{{ invoice.created_at }}</td>
+                        </tr>
+                        <tr>
+                            <th>更新日時:</th>
+                            <td>{{ invoice.updated_at }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <h6>請求明細</h6>
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>品目名</th>
+                            <th class="text-end">数量</th>
+                            <th>単位</th>
+                            <th class="text-end">単価</th>
+                            <th class="text-end">金額</th>
+                            <th>備考</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in invoice.items.all %}
+                        <tr>
+                            <td>{{ item.item_name }}</td>
+                            <td class="text-end">{{ item.quantity }}</td>
+                            <td>{{ item.unit }}</td>
+                            <td class="text-end">¥{{ item.unit_price|floatformat:0 }}</td>
+                            <td class="text-end">¥{{ item.amount|floatformat:0 }}</td>
+                            <td>{{ item.notes|default:"-" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="4" class="text-end">小計:</th>
+                            <th class="text-end">¥{{ invoice.subtotal|floatformat:0 }}</th>
+                            <th></th>
+                        </tr>
+                        <tr>
+                            <th colspan="4" class="text-end">消費税(10%):</th>
+                            <th class="text-end">¥{{ invoice.tax|floatformat:0 }}</th>
+                            <th></th>
+                        </tr>
+                        <tr class="table-active">
+                            <th colspan="4" class="text-end">合計:</th>
+                            <th class="text-end">¥{{ invoice.total|floatformat:0 }}</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            {% if invoice.notes %}
+            <div class="mt-3">
+                <h6>備考</h6>
+                <p>{{ invoice.notes }}</p>
+            </div>
+            {% endif %}
+
+            {% if not user.supplier and invoice.status == 'submitted' and not invoice.payment %}
+            <div class="mt-4">
+                <a href="{% url 'payments:payment_create' invoice.pk %}" class="btn btn-success">
+                    <i class="bi bi-credit-card"></i> 支払処理
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

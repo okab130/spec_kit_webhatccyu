@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}プロフィール - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-person-circle"></i> プロフィール</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">メールアドレス</div>
+                        <div class="col-md-8">{{ user.email }}</div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">ユーザータイプ</div>
+                        <div class="col-md-8">
+                            {% if user.user_type == 'internal' %}
+                                <span class="badge bg-primary">社内ユーザー</span>
+                            {% elif user.user_type == 'supplier' %}
+                                <span class="badge bg-success">サプライヤー</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ user.get_user_type_display }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if user.user_type == 'supplier' and user.supplier %}
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">会社名</div>
+                        <div class="col-md-8">{{ user.supplier.company_name }}</div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">代表者名</div>
+                        <div class="col-md-8">{{ user.supplier.representative_name|default:"未設定" }}</div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">住所</div>
+                        <div class="col-md-8">
+                            〒{{ user.supplier.postal_code|default:"" }}<br>
+                            {{ user.supplier.address|default:"未設定" }}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">電話番号</div>
+                        <div class="col-md-8">{{ user.supplier.phone|default:"未設定" }}</div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">部署・役職</div>
+                        <div class="col-md-8">
+                            {{ user.supplier.department|default:"" }} 
+                            {{ user.supplier.position|default:"" }}
+                            {% if not user.supplier.department and not user.supplier.position %}未設定{% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">承認状態</div>
+                        <div class="col-md-8">
+                            {% if user.supplier.status == 'pending' %}
+                                <span class="badge bg-warning text-dark">承認待ち</span>
+                            {% elif user.supplier.status == 'approved' %}
+                                <span class="badge bg-success">承認済み</span>
+                            {% elif user.supplier.status == 'rejected' %}
+                                <span class="badge bg-danger">却下</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ user.supplier.get_status_display }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">アカウント作成日</div>
+                        <div class="col-md-8">{{ user.created_at|date:"Y年m月d日 H:i" }}</div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4 fw-bold">最終更新日</div>
+                        <div class="col-md-8">{{ user.updated_at|date:"Y年m月d日 H:i" }}</div>
+                    </div>
+                </div>
+                <div class="card-footer text-end">
+                    <a href="{% url 'dashboard' %}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> ダッシュボードに戻る
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

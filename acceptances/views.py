@@ -59,7 +59,6 @@ def acceptance_list(request):
         'status_filter': status,
         'date_from': date_from,
         'date_to': date_to,
-        'result_choices': Acceptance.RESULT_CHOICES,
         'status_choices': Acceptance.STATUS_CHOICES,
     })
 

@@ -280,11 +280,11 @@ def payment_pending_list(request):
     date_from = request.GET.get('date_from', '')
     date_to = request.GET.get('date_to', '')
     if date_from:
-        pending_invoices = pending_invoices.filter(due_date__gte=date_from)
+        pending_invoices = pending_invoices.filter(payment_due_date__gte=date_from)
     if date_to:
-        pending_invoices = pending_invoices.filter(due_date__lte=date_to)
+        pending_invoices = pending_invoices.filter(payment_due_date__lte=date_to)
     
-    pending_invoices = pending_invoices.order_by('due_date')
+    pending_invoices = pending_invoices.order_by('payment_due_date')
     
     # ページネーション
     from django.core.paginator import Paginator

@@ -47,15 +47,15 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for supplier in suppliers %}
+                        {% for user in suppliers %}
                             <tr>
-                                <td><strong>{{ supplier.company_name }}</strong></td>
-                                <td>{{ supplier.contact_person }}</td>
-                                <td>{{ supplier.user.email }}</td>
-                                <td>{{ supplier.phone }}</td>
-                                <td>{{ supplier.created_at|date:"Y/m/d H:i" }}</td>
+                                <td><strong>{{ user.supplier.company_name }}</strong></td>
+                                <td>{{ user.supplier.representative_name }}</td>
+                                <td>{{ user.email }}</td>
+                                <td>{{ user.supplier.phone }}</td>
+                                <td>{{ user.date_joined|date:"Y/m/d H:i" }}</td>
                                 <td class="text-center">
-                                    <a href="{% url 'suppliers:approve_detail' supplier.id %}" class="btn btn-sm btn-primary">
+                                    <a href="{% url 'suppliers:approve_detail' user.id %}" class="btn btn-sm btn-primary">
                                         <i class="bi bi-eye"></i> 詳細・承認
                                     </a>
                                 </td>

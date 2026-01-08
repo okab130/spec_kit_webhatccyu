@@ -237,10 +237,10 @@
                                 <span class="ms-2">{{ user.email }}</span>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
-                                <li><a class="dropdown-item" href="#"><i class="bi bi-person"></i> プロフィール</a></li>
-                                <li><a class="dropdown-item" href="#"><i class="bi bi-gear"></i> 設定</a></li>
+                                <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> プロフィール</a></li>
+                                <li><a class="dropdown-item" href="{% url 'accounts:settings' %}"><i class="bi bi-gear"></i> 設定</a></li>
                                 <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="{% url 'admin:logout' %}"><i class="bi bi-box-arrow-right"></i> ログアウト</a></li>
+                                <li><a class="dropdown-item" href="{% url 'accounts:logout' %}"><i class="bi bi-box-arrow-right"></i> ログアウト</a></li>
                             </ul>
                         </li>
                     {% else %}
@@ -248,7 +248,7 @@
                             <a class="btn btn-outline-light me-2" href="{% url 'suppliers:register' %}">取引先登録</a>
                         </li>
                         <li class="nav-item">
-                            <a class="btn btn-light" href="{% url 'admin:index' %}">ログイン</a>
+                            <a class="btn btn-light" href="{% url 'accounts:login' %}">ログイン</a>
                         </li>
                     {% endif %}
                 </ul>

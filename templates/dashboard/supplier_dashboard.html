@@ -90,7 +90,7 @@
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <a href="{% url 'quotations:supplier_respond' request.id %}" class="btn btn-sm btn-primary">回答する</a>
+                                        <a href="{% url 'quotations:quotation_respond' request.id %}" class="btn btn-sm btn-primary">回答する</a>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -126,7 +126,7 @@
                             <tbody>
                                 {% for po in upcoming_deliveries %}
                                 <tr>
-                                    <td><a href="{% url 'orders:purchase_order_detail' po.id %}">{{ po.order_number }}</a></td>
+                                    <td><a href="{% url 'orders:order_detail' po.id %}">{{ po.order_number }}</a></td>
                                     <td>{{ po.delivery_date|date:"Y/m/d" }}</td>
                                     <td>
                                         <span class="badge bg-{% if po.status == 'issued' %}warning{% else %}info{% endif %}">
@@ -206,7 +206,7 @@
                     </div>
                     <hr>
                     <div class="d-grid">
-                        <a href="{% url 'storage:folder_list' %}" class="btn btn-outline-primary">ストレージを開く</a>
+                        <a href="{% url 'storage:home' %}" class="btn btn-outline-primary">ストレージを開く</a>
                     </div>
                 </div>
             </div>

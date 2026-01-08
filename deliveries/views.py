@@ -11,7 +11,7 @@ from orders.models import PurchaseOrder
 def delivery_list(request):
     if request.user.user_type == 'supplier':
         supplier = request.user.supplier
-        deliveries = Delivery.objects.filter(purchase_order__supplier=supplier)
+        deliveries = Delivery.objects.filter(purchase_order__contract__quotation__supplier=supplier)
     else:
         deliveries = Delivery.objects.all()
     
@@ -61,7 +61,7 @@ def delivery_detail(request, pk):
     delivery = get_object_or_404(Delivery, pk=pk)
     
     if request.user.user_type == 'supplier':
-        if delivery.purchase_order.supplier != request.user.supplier:
+        if delivery.purchase_order.contract.quotation.supplier != request.user.supplier:
             messages.error(request, 'この納品情報にアクセスする権限がありません。')
             return redirect('deliveries:delivery_list')
     
@@ -79,7 +79,7 @@ def delivery_create(request, po_id=None):
     purchase_order = None
     
     if po_id:
-        purchase_order = get_object_or_404(PurchaseOrder, pk=po_id, supplier=supplier)
+        purchase_order = get_object_or_404(PurchaseOrder, pk=po_id, contract__quotation__supplier=supplier)
     
     if request.method == 'POST':
         form = DeliveryForm(request.POST)
@@ -118,7 +118,7 @@ def delivery_create(request, po_id=None):
             form.fields['purchase_order'].queryset = PurchaseOrder.objects.filter(pk=purchase_order.pk)
         else:
             form.fields['purchase_order'].queryset = PurchaseOrder.objects.filter(
-                supplier=supplier,
+                contract__quotation__supplier=supplier,
                 status__in=['ordered', 'delivered']
             )
     
@@ -133,7 +133,7 @@ def delivery_update(request, pk):
     delivery = get_object_or_404(Delivery, pk=pk)
     
     if request.user.user_type == 'supplier':
-        if delivery.purchase_order.supplier != request.user.supplier:
+        if delivery.purchase_order.contract.quotation.supplier != request.user.supplier:
             messages.error(request, 'この納品情報を編集する権限がありません。')
             return redirect('deliveries:delivery_list')
     

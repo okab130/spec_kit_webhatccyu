@@ -1,0 +1,94 @@
+{% extends 'base_minimal.html' %}
+{% load django_bootstrap5 %}
+
+{% block title %}ログイン - WEB発注システム{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center mt-5">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="h3 mb-3">
+                            <i class="bi bi-box-arrow-in-right text-primary"></i>
+                            ログイン
+                        </h2>
+                        <p class="text-muted">WEB発注システム</p>
+                    </div>
+
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label for="email" class="form-label">メールアドレス</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                                <input type="email" 
+                                       class="form-control" 
+                                       id="email" 
+                                       name="email" 
+                                       placeholder="email@example.com"
+                                       autocomplete="email"
+                                       required>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label">パスワード</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                                <input type="password" 
+                                       class="form-control" 
+                                       id="password" 
+                                       name="password" 
+                                       placeholder="パスワードを入力"
+                                       autocomplete="current-password"
+                                       required>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mb-3">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-box-arrow-in-right"></i> ログイン
+                            </button>
+                        </div>
+                    </form>
+
+                    <hr class="my-4">
+
+                    <div class="text-center">
+                        <p class="text-muted mb-2">
+                            <small>アカウントをお持ちでない方</small>
+                        </p>
+                        <a href="{% url 'suppliers:register' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-person-plus"></i> サプライヤー登録
+                        </a>
+                    </div>
+
+                    <div class="text-center mt-3">
+                        <a href="{% url 'home' %}" class="text-muted">
+                            <i class="bi bi-house"></i> ホームに戻る
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-info mt-3" role="alert">
+                <i class="bi bi-info-circle"></i>
+                <strong>ログイン情報について</strong><br>
+                サプライヤー登録後、管理者の承認を経て、メールでパスワードが送信されます。
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

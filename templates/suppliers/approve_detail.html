@@ -40,56 +40,38 @@
                 <p class="fw-bold">{{ supplier.company_name }}</p>
             </div>
             <div class="col-md-6 mb-3">
-                <label class="form-label text-muted">会社コード</label>
-                <p class="fw-bold">{{ supplier.company_code }}</p>
+                <label class="form-label text-muted">代表者名</label>
+                <p class="fw-bold">{{ supplier.representative_name|default:"未設定" }}</p>
             </div>
             <div class="col-md-12 mb-3">
                 <label class="form-label text-muted">住所</label>
-                <p class="fw-bold">〒{{ supplier.postal_code }}<br>{{ supplier.address }}</p>
+                <p class="fw-bold">
+                    {% if supplier.postal_code %}〒{{ supplier.postal_code }}<br>{% endif %}
+                    {{ supplier.address|default:"未設定" }}
+                </p>
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label text-muted">電話番号</label>
-                <p class="fw-bold">{{ supplier.phone }}</p>
+                <p class="fw-bold">{{ supplier.phone|default:"未設定" }}</p>
             </div>
             <div class="col-md-6 mb-3">
-                <label class="form-label text-muted">担当者名</label>
-                <p class="fw-bold">{{ supplier.contact_person }}</p>
+                <label class="form-label text-muted">部署・役職</label>
+                <p class="fw-bold">{{ supplier.department|default:"" }} {{ supplier.position|default:"" }}{% if not supplier.department and not supplier.position %}未設定{% endif %}</p>
             </div>
             <div class="col-md-12 mb-3">
                 <label class="form-label text-muted">メールアドレス</label>
                 <p class="fw-bold">{{ supplier.user.email }}</p>
             </div>
-        </div>
-    </div>
-</div>
-
-<!-- 銀行情報 -->
-<div class="card mb-3">
-    <div class="card-header">
-        <i class="bi bi-bank"></i> 銀行情報
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-4 mb-3">
-                <label class="form-label text-muted">銀行名</label>
-                <p class="fw-bold">{{ supplier.bank_name|default:"未設定" }}</p>
+            <div class="col-md-12 mb-3">
+                <label class="form-label text-muted">登録日時</label>
+                <p class="fw-bold">{{ supplier.created_at|date:"Y年m月d日 H:i" }}</p>
             </div>
-            <div class="col-md-4 mb-3">
-                <label class="form-label text-muted">支店名</label>
-                <p class="fw-bold">{{ supplier.bank_branch|default:"未設定" }}</p>
+            {% if supplier.remarks %}
+            <div class="col-md-12 mb-3">
+                <label class="form-label text-muted">備考</label>
+                <p class="fw-bold">{{ supplier.remarks }}</p>
             </div>
-            <div class="col-md-4 mb-3">
-                <label class="form-label text-muted">口座種別</label>
-                <p class="fw-bold">{{ supplier.get_bank_account_type_display|default:"未設定" }}</p>
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label text-muted">口座番号</label>
-                <p class="fw-bold">{{ supplier.bank_account_number|default:"未設定" }}</p>
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label text-muted">税務番号</label>
-                <p class="fw-bold">{{ supplier.tax_id|default:"未設定" }}</p>
-            </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -102,7 +84,7 @@
     <div class="card-body">
         <div class="row">
             <div class="col-md-6">
-                <form method="post" action="{% url 'suppliers:approve' supplier.id %}" data-loading>
+                <form method="post" action="{% url 'suppliers:approve_supplier' supplier_user.id %}" data-loading>
                     {% csrf_token %}
                     <div class="d-grid">
                         <button type="submit" class="btn btn-success btn-lg" data-confirm-approve="このサプライヤーを承認し、パスワードをメールで送信しますか？">
@@ -115,7 +97,7 @@
                 </form>
             </div>
             <div class="col-md-6">
-                <form method="post" action="{% url 'suppliers:reject' supplier.id %}" data-loading>
+                <form method="post" action="{% url 'suppliers:reject_supplier' supplier_user.id %}" data-loading>
                     {% csrf_token %}
                     <div class="mb-3">
                         <label for="rejection_reason" class="form-label">却下理由</label>

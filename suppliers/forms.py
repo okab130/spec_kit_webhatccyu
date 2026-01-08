@@ -130,13 +130,17 @@ class SupplierRegistrationForm(forms.ModelForm):
     def save(self, commit=True):
         supplier = super().save(commit=False)
         
-        # ユーザーを作成（パスワードは後で管理者が設定）
+        # ユーザーを作成（パスワードは後で管理者が設定するため、一時的に使えないパスワードを設定）
         user = User.objects.create_user(
             username=self.cleaned_data['email'],
             email=self.cleaned_data['email'],
+            password=None,  # set_unusable_password()が内部で呼ばれる
             user_type='supplier',
             is_active=False  # 承認されるまで無効
         )
+        user.set_unusable_password()  # 明示的に使用不可パスワードを設定
+        user.save()
+        
         supplier.user = user
         
         if commit:

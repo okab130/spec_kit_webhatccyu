@@ -32,7 +32,7 @@ def internal_dashboard(request):
     week_from_now = today + timedelta(days=7)
     
     # 承認待ちサプライヤー件数
-    pending_suppliers_count = Supplier.objects.filter(registration_status='pending').count()
+    pending_suppliers_count = Supplier.objects.filter(status='pending').count()
     
     # 見積依頼件数（ステータス別）
     quotation_requests = {
@@ -63,7 +63,7 @@ def internal_dashboard(request):
     
     # 統計情報
     stats = {
-        'total_suppliers': Supplier.objects.filter(is_approved=True).count(),
+        'total_suppliers': Supplier.objects.filter(status='approved').count(),
         'total_contracts': PurchaseOrder.objects.count(),
         'pending_invoices': Invoice.objects.filter(status='submitted').count(),
         'completed_payments': Payment.objects.filter(status='completed').count(),
@@ -90,7 +90,7 @@ def supplier_dashboard(request):
     
     # 見積依頼件数
     pending_quotation_requests = QuotationRequest.objects.filter(
-        suppliers=supplier,
+        request_suppliers__supplier=supplier,
         status='sent'
     ).exclude(
         quotations__supplier=supplier
@@ -98,7 +98,7 @@ def supplier_dashboard(request):
     
     # 未回答見積一覧
     unanswered_requests = QuotationRequest.objects.filter(
-        suppliers=supplier,
+        request_suppliers__supplier=supplier,
         status='sent'
     ).exclude(
         quotations__supplier=supplier
@@ -123,11 +123,11 @@ def supplier_dashboard(request):
         supplier=supplier
     ).order_by('-created_at')[:5]
     
-    # ストレージ使用量
+    # ストレージ使用量（現在はサポートしていないためダミーデータ）
     storage_info = {
-        'used': supplier.storage_used,
-        'quota': supplier.storage_quota,
-        'percentage': (supplier.storage_used / supplier.storage_quota * 100) if supplier.storage_quota > 0 else 0,
+        'used': 0,
+        'quota': 1000,
+        'percentage': 0,
     }
     
     # 統計情報
